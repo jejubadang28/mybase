@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>독감의 원인을 다시 찾다</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;900&family=Noto+Sans+KR:wght@300;400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===========================================================
+   독감의 원인을 다시 찾다 · 1920 x 1080
+   색이 곧 주장: 황토색 = 세균(처음의 답) / 청록색 = 바이러스(다시 찾은 답)
+   =========================================================== */
+:root{
+  --paper:#FAF9F5; --paper2:#F2F0EA; --card:#FFFFFF; --edge:#E0DCD2;
+  --ink:#191814; --ink2:#44413A; --mute:#6E6A60; --faint:#9A958A;
+  --bact:#A8730A;  --bact-soft:#F6EBD4;
+  --viro:#0B6E60;  --viro-soft:#DDEEE9;
+  --flag:#B3342A;  --flag-soft:#F8E4E1;
+  --ease:cubic-bezier(.25,.1,.35,.95);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#D8D5CC}
+body{font-family:"Noto Sans KR",system-ui,sans-serif;color:var(--ink);
+     font-weight:400;-webkit-font-smoothing:antialiased;cursor:default}
+body.laser{cursor:none}
+
+#stage{position:absolute;top:50%;left:50%;width:1920px;height:1080px;
+       transform-origin:center center;background:var(--paper);overflow:hidden;
+       box-shadow:0 24px 80px rgba(40,36,28,.3)}
+
+.slide{position:absolute;inset:0;display:none;background:var(--paper)}
+.slide.active{display:block}
+.slide.tint-b{background:var(--bact-soft)}
+.slide.tint-v{background:var(--viro-soft)}
+.slide.ink{background:#1C1A16}
+.slide.ink .t,.slide.ink .big{color:#F7F5EF}
+.slide.ink .s{color:#B6B0A2}
+
+/* 좌표로 배치 — 그리드 대신 absolute + px (전환이 매끄럽다) */
+.at{position:absolute}
+
+/* 타이포 : 글이 적으니 크게 */
+.kicker{font-family:"IBM Plex Mono",monospace;font-size:21px;letter-spacing:.2em;
+        color:var(--faint);font-weight:500}
+.t{font-family:"Gothic A1",sans-serif;font-weight:900;letter-spacing:-.045em;
+   line-height:1.04;color:var(--ink);font-size:108px}
+.t.sm{font-size:84px}
+.t em{font-style:normal;color:var(--viro)}
+.t i{font-style:normal;color:var(--bact)}
+.t u{text-decoration:none;color:var(--flag)}
+.s{font-size:30px;line-height:1.55;color:var(--mute);font-weight:400}
+.big{font-family:"Gothic A1",sans-serif;font-weight:900;font-size:150px;
+     letter-spacing:-.05em;line-height:1;white-space:nowrap}
+.cap{font-family:"IBM Plex Mono",monospace;font-size:19px;letter-spacing:.1em;color:var(--faint)}
+.src{position:absolute;right:64px;bottom:40px;font-family:"IBM Plex Mono",monospace;
+     font-size:17px;letter-spacing:.06em;color:var(--faint)}
+
+/* 번호 */
+.pnum{position:absolute;left:64px;bottom:40px;font-family:"IBM Plex Mono",monospace;
+      font-size:19px;letter-spacing:.14em;color:var(--faint)}
+
+/* 등장 : 한 번에 하나만, 스태거 없음 */
+.enter{opacity:0;transform:translate3d(0,22px,0)}
+.go .enter{opacity:1;transform:none;transition:opacity .52s var(--ease),transform .52s var(--ease)}
+/* 단계 공개 */
+.frag{opacity:0;transform:translate3d(0,18px,0);
+      transition:opacity .42s var(--ease),transform .42s var(--ease)}
+.frag.on{opacity:1;transform:none}
+
+/* 전환 : 내용의 관계에 맞춤 */
+.slide.in-cut{animation:cutIn .36s var(--ease) both}
+@keyframes cutIn{from{opacity:0}to{opacity:1}}
+.slide.in-slide{animation:slideIn .62s var(--ease) both}
+.slide.out-slide{animation:slideOut .62s var(--ease) both}
+@keyframes slideIn{from{transform:translate3d(calc(var(--dir)*100%),0,0)}to{transform:none}}
+@keyframes slideOut{from{transform:none}to{transform:translate3d(calc(var(--dir)*-28%),0,0);opacity:.35}}
+.slide.in-zoom{animation:zoomIn .78s var(--ease) both}
+.slide.out-zoom{animation:zoomOut .5s var(--ease) both}
+@keyframes zoomIn{from{opacity:0;transform:scale(1.14)}to{opacity:1;transform:none}}
+@keyframes zoomOut{from{opacity:1}to{opacity:0;transform:scale(.9)}}
+.slide.in-lift{animation:liftIn .72s var(--ease) both}
+.slide.out-lift{animation:liftOut .5s var(--ease) both}
+@keyframes liftIn{from{opacity:0;transform:translate3d(0,80px,0)}to{opacity:1;transform:none}}
+@keyframes liftOut{from{opacity:1}to{opacity:0;transform:translate3d(0,-60px,0)}}
+@media (prefers-reduced-motion:reduce){
+  .slide[class*="in-"],.slide[class*="out-"]{animation:none!important}
+  .go .enter{transition:none}
+  .frag{transition:none}
+  .bfill,.odo i,#sizeBar{transition:none!important}
+}
+
+/* 막대그래프 */
+.brow{position:absolute;left:0;width:1520px;height:52px}
+.bname{position:absolute;left:0;top:11px;width:320px;text-align:right;
+       font-size:26px;color:var(--ink2)}
+.btrack{position:absolute;left:350px;top:0;width:920px;height:52px;
+        background:#EAE7DF;border-radius:4px}
+.bfill{position:absolute;left:0;top:0;height:52px;width:0;border-radius:4px;
+       background:var(--bact);transition:width .78s var(--ease)}
+.brow.flag .bfill{background:var(--flag)}
+.bpct{position:absolute;left:1296px;top:6px;width:200px;white-space:nowrap;
+      font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:32px;color:var(--bact)}
+.brow.flag .bpct{color:var(--flag)}
+.brow.flag .bname{color:var(--flag);font-weight:700}
+
+/* 숫자 오도미터 : 자리마다 창 + 세로 띠, transform 으로만 이동 */
+.odo{display:inline-block;vertical-align:baseline;white-space:nowrap}
+.odo .w{display:inline-block;overflow:hidden;height:1em;line-height:1;vertical-align:top}
+.odo i{display:block;font-style:normal;transform:translate3d(0,0,0);
+       transition:transform .68s var(--ease)}
+.odo i b{display:block;height:1em;line-height:1;font-weight:inherit}
+
+/* 크기 비교 막대 */
+#sizeWrap{position:absolute;left:0;top:0}
+#sizeBar{height:46px;width:0;background:var(--bact);border-radius:3px;
+         transition:width .82s var(--ease)}
+
+/* 거름종이 실험 */
+#cvFilter{display:block;background:var(--card);border:1px solid var(--edge);border-radius:10px}
+
+/* 확대 보기 */
+.zoomable{cursor:zoom-in}
+#lightbox{position:fixed;inset:0;z-index:95;background:rgba(24,22,18,.94);display:none;
+          align-items:center;justify-content:center;cursor:zoom-out;padding:40px}
+#lightbox.on{display:flex}
+#lightbox>*{max-width:96vw;max-height:92vh}
+
+/* 레이저 · 펜 */
+#dot{position:fixed;z-index:98;width:20px;height:20px;border-radius:50%;
+     background:rgba(200,40,30,.92);box-shadow:0 0 18px 5px rgba(200,40,30,.4);
+     pointer-events:none;display:none;transform:translate3d(-50%,-50%,0)}
+#dot.on{display:block}
+#pen{position:fixed;inset:0;z-index:92;display:none}
+#pen.on{display:block;cursor:crosshair}
+
+/* 아래 막대 */
+#hud{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;
+     gap:10px;padding:12px 16px;pointer-events:none}
+#hud button{pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.9);
+     border:1px solid #CFCABD;color:#4A463D;height:36px;padding:0 14px;border-radius:6px;
+     font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:.08em;
+     transition:background .2s var(--ease)}
+#hud button:hover{background:#fff;color:#191814}
+#hud button.on{background:var(--ink);color:#F7F5EF;border-color:var(--ink)}
+#hud button:focus-visible{outline:2px solid var(--viro);outline-offset:2px}
+#hudR{margin-left:auto;display:flex;gap:10px}
+#prog{position:fixed;left:0;top:0;height:3px;background:var(--viro);width:0;z-index:61;
+      transition:width .5s var(--ease)}
+
+/* 발표자 노트 */
+#notes{position:fixed;left:0;right:0;bottom:0;z-index:70;background:#fff;color:#191814;
+       border-top:3px solid var(--viro);transform:translate3d(0,102%,0);
+       transition:transform .4s var(--ease);max-height:54vh;overflow:auto;
+       box-shadow:0 -14px 40px rgba(40,36,28,.25)}
+#notes.on{transform:none}
+#notes .in{max-width:1120px;margin:0 auto;padding:22px 32px 30px}
+#notes .nh{display:flex;align-items:baseline;gap:14px;margin-bottom:14px;
+       padding-bottom:11px;border-bottom:1px solid #E4E0D6}
+#notes .nn{font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:600;
+       letter-spacing:.1em;color:#fff;background:var(--viro);padding:4px 11px;border-radius:5px}
+#notes .nt{font-family:"Gothic A1",sans-serif;font-weight:700;font-size:21px}
+#notes .nx{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--faint)}
+#notes p{font-size:20px;line-height:1.8;margin-bottom:10px}
+#notes p.k{background:#FBF2DC;padding:11px 16px;border-radius:7px;font-weight:500;color:#4A3706}
+#notes .tip{font-size:16px;color:var(--mute);margin-top:12px}
+
+/* 전체 보기 */
+#ovw{position:fixed;inset:0;z-index:90;background:#E9E6DE;display:none;overflow:auto;padding:44px 30px}
+#ovw.on{display:block}
+#ovh{font-family:"IBM Plex Mono",monospace;font-size:14px;letter-spacing:.2em;
+     color:var(--mute);text-align:center;margin-bottom:24px}
+#ovg{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;max-width:1560px;margin:0 auto}
+.ovt{position:relative;cursor:pointer;border:1px solid #CFCABD;border-radius:8px;
+     overflow:hidden;background:var(--paper);transition:transform .3s var(--ease)}
+.ovt:hover{transform:translate3d(0,-4px,0);border-color:var(--viro)}
+.ovt.cur{border-color:var(--bact);box-shadow:0 0 0 2px var(--bact)}
+.ovt .sh{width:1920px;height:1080px;transform-origin:top left;pointer-events:none}
+.ovt .lb{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.95);
+     padding:8px 12px;font-family:"Gothic A1",sans-serif;font-weight:700;font-size:15px}
+.ovt .ix{position:absolute;left:8px;top:7px;font-family:"IBM Plex Mono",monospace;
+     font-size:12px;color:#fff;background:rgba(25,24,20,.75);padding:2px 7px;border-radius:4px}
+
+/* 한눈에 보기 · 인쇄 */
+body.study{overflow:auto;height:auto;background:#D8D5CC}
+body.study #stage{position:absolute;left:0;top:0;width:1920px;height:auto;
+     transform-origin:top left;box-shadow:none;overflow:visible;background:transparent}
+body.study #prog,body.study #dot,body.study #pen{display:none}
+body.study .slide{display:block!important;position:relative;width:1920px;height:1080px;
+     margin:0 0 24px;animation:none!important}
+body.study .slide .enter,body.study .slide .frag{opacity:1!important;transform:none!important}
+@page{size:1920px 1080px;margin:0}
+@media print{
+  body.study{background:#fff}
+  body.study #stage{position:static;transform:none!important}
+  body.study #hud,body.study #notes{display:none}
+  body.study .slide{margin:0;break-after:page;page-break-after:always}
+  body.study .slide:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+</head>
+<body>
+
+<div id="prog"></div>
+<div id="stage">
+
+<!-- ══ 1 · 표지 ══ -->
+<section class="slide active go" data-tr="zoom" data-t="표지">
+  <svg class="at" style="left:1130px;top:150px;width:720px;height:720px" viewBox="0 0 300 300" aria-hidden="true">
+    <circle cx="150" cy="150" r="140" fill="#fff" stroke="#E0DCD2" stroke-width="2"/>
+    <circle cx="150" cy="150" r="126" fill="none" stroke="#EFEBE1" stroke-width="1"/>
+    <g fill="#A8730A" opacity=".45">
+      <ellipse cx="108" cy="112" rx="14" ry="5" transform="rotate(26 108 112)"/>
+      <ellipse cx="196" cy="96"  rx="12" ry="4.5" transform="rotate(-16 196 96)"/>
+      <ellipse cx="212" cy="196" rx="15" ry="5" transform="rotate(50 212 196)"/>
+      <ellipse cx="96"  cy="200" rx="11" ry="4" transform="rotate(-40 96 200)"/>
+      <ellipse cx="148" cy="232" rx="13" ry="5" transform="rotate(10 148 232)"/>
+    </g>
+    <g fill="none" stroke="#0B6E60" opacity=".85">
+      <circle cx="162" cy="146" r="26" stroke-width="3"/>
+      <g stroke-width="2.4">
+        <path d="M162 120v-11M183 128l7-7M188 146h11M183 164l7 7M162 172v11M141 164l-7 7M136 146h-11M141 128l-7-7"/>
+      </g>
+    </g>
+  </svg>
+
+  <div class="at enter" style="left:120px;top:150px">
+    <div class="kicker">질병 발견의 역사</div>
+  </div>
+  <div class="at enter" style="left:120px;top:326px;width:980px">
+    <div class="t">독감의 원인을<br>다시 찾다</div>
+  </div>
+  <div class="at enter" style="left:124px;top:624px;width:860px">
+    <div class="s" style="font-size:34px;color:var(--ink2)">세균이라 믿었던 40년,<br>그 믿음이 뒤집힌 하루.</div>
+  </div>
+  <div class="at enter" style="left:124px;top:884px">
+    <div class="cap">3학년 　반 · 모둠원</div>
+  </div>
+  <div class="pnum">01</div>
+</section>
+
+<!-- ══ 2 · 1918 ══ -->
+<section class="slide" data-tr="slide" data-t="1918년">
+  <div class="at" style="left:120px;top:236px"><div class="kicker">1918년</div></div>
+  <div class="at" style="left:120px;top:328px;width:1300px">
+    <div class="t">대유행이 닥치자<br><i>모두 세균을 찾았다</i></div>
+  </div>
+  <div class="at frag" data-f="1" style="left:124px;top:676px;width:900px">
+    <div class="s" style="font-size:34px;color:var(--ink2)">그리고 실제로 찾아냈다.</div>
+  </div>
+  <div class="at frag" data-f="2" style="left:1150px;top:506px;width:660px">
+    <div class="big" style="color:var(--bact);font-size:116px">40년</div>
+    <div class="s" style="margin-top:14px">앞서 탄저균, 결핵균, 콜레라균.<br>큰 병의 범인은 늘 세균이었다.</div>
+  </div>
+  <div class="pnum">02</div>
+</section>
+
+<!-- ══ 3 · 이름까지 있었다 ══ -->
+<section class="slide tint-b" data-tr="slide" data-t="인플루엔자균">
+  <div class="at" style="left:120px;top:236px"><div class="kicker">1892년 · 파이퍼</div></div>
+  <div class="at" style="left:120px;top:328px;width:1500px">
+    <div class="t">범인은 이미<br><i>이름까지 있었다</i></div>
+  </div>
+  <div class="at frag" data-f="1" style="left:124px;top:678px">
+    <div style="font-family:'Gothic A1';font-weight:900;font-size:84px;letter-spacing:-.04em;
+         color:var(--bact)">인플루엔자균</div>
+    <div class="s" style="margin-top:18px;font-size:30px">독감 환자에게서 찾아낸 세균.<br>이름부터 독감이었다.</div>
+  </div>
+  <div class="at frag" data-f="2" style="left:1120px;top:700px;width:700px">
+    <div class="s" style="font-size:32px;color:var(--ink);font-weight:500;line-height:1.5">
+      그런데 범인이 맞다면<br>누가 조사해도<br>같은 결과가 나와야 한다.</div>
+  </div>
+  <div class="pnum">03</div>
+</section>
+
+<!-- ══ 4 · 움직이는 막대그래프 ══ -->
+<section class="slide" data-tr="lift" data-t="숫자가 맞지 않았다" id="s-bars">
+  <div class="at" style="left:120px;top:150px"><div class="kicker">검출률 · 1918 – 1919 미국</div></div>
+  <div class="at" style="left:120px;top:226px;width:1400px">
+    <div class="t sm">숫자가 <u>맞지 않았다</u></div>
+  </div>
+  <div class="at zoomable" id="barFig" style="left:200px;top:392px;width:1520px;height:470px">
+    <div class="brow" style="top:0">
+      <div class="bname">쿡 카운티 병원</div><div class="btrack"><div class="bfill" data-v="4"></div></div>
+      <div class="bpct"><span class="odo" data-to="4"></span>%</div></div>
+    <div class="brow" style="top:68px">
+      <div class="bname">데이비스</div><div class="btrack"><div class="bfill" data-v="8"></div></div>
+      <div class="bpct"><span class="odo" data-to="8"></span>%</div></div>
+    <div class="brow" style="top:136px">
+      <div class="bname">매더스</div><div class="btrack"><div class="bfill" data-v="58"></div></div>
+      <div class="bpct"><span class="odo" data-to="58"></span>%</div></div>
+    <div class="brow" style="top:204px">
+      <div class="bname">조던</div><div class="btrack"><div class="bfill" data-v="64"></div></div>
+      <div class="bpct"><span class="odo" data-to="64"></span>%</div></div>
+    <div class="brow" style="top:272px">
+      <div class="bname">키건</div><div class="btrack"><div class="bfill" data-v="83"></div></div>
+      <div class="bpct"><span class="odo" data-to="83"></span>%</div></div>
+    <div class="brow" style="top:340px">
+      <div class="bname">로드</div><div class="btrack"><div class="bfill" data-v="84"></div></div>
+      <div class="bpct"><span class="odo" data-to="84"></span>%</div></div>
+  </div>
+  <div class="at frag" data-f="1" style="left:550px;top:912px;width:900px;text-align:center">
+    <div class="s" style="font-size:32px;color:var(--ink);font-weight:500">
+      같은 세균인데 조사마다 달랐다.</div>
+  </div>
+  <div class="src">독감 환자에게서 파이퍼균이 나온 비율</div>
+  <div class="pnum">04</div>
+</section>
+
+<!-- ══ 5 · 건강한 사람 41% ══ -->
+<section class="slide" data-tr="zoom" data-t="건강한 사람에게도" id="s-healthy">
+  <div class="at" style="left:120px;top:214px"><div class="kicker">같은 조사 · 아프지 않은 학생</div></div>
+  <div class="at" style="left:120px;top:296px;width:1200px">
+    <div class="t sm">건강한 사람에게도<br><u>있었다</u></div>
+  </div>
+  <div class="at" style="left:124px;top:600px">
+    <div class="big" style="color:var(--flag);font-size:230px"><span class="odo" data-to="41"></span>%</div>
+    <div class="cap" style="margin-top:10px">아프지 않은 학생의 목에서도 검출</div>
+  </div>
+  <div class="at frag" data-f="1" style="left:1130px;top:648px;width:680px">
+    <div class="s" style="font-size:36px;color:var(--ink);font-weight:500;line-height:1.5">
+      있다는 것과<br>일으킨다는 것은<br>다른 말이었다.</div>
+  </div>
+  <div class="pnum">05</div>
+</section>
+
+<!-- ══ 6 · 거름종이 실험 ══ -->
+<section class="slide tint-v" data-tr="lift" data-t="1933년 거름종이" id="s-filter">
+  <div class="at" style="left:120px;top:122px"><div class="kicker">1933년 · 영국</div></div>
+  <div class="at" style="left:120px;top:194px;width:1500px">
+    <div class="t sm">세균을 <em>모두 걸러냈다</em></div>
+  </div>
+  <div class="at zoomable" style="left:120px;top:356px">
+    <canvas id="cvFilter" width="1680" height="470"></canvas>
+  </div>
+  <div class="at frag" data-f="1" style="left:120px;top:880px;width:760px">
+    <div class="s" style="font-size:30px"><b style="color:var(--bact)">노란 세균</b>은 구멍에 모두 걸린다.</div>
+  </div>
+  <div class="at frag" data-f="2" style="left:1000px;top:880px;width:800px">
+    <div class="s" style="font-size:30px"><b style="color:var(--viro)">청록 바이러스</b>만 그대로 지나간다.</div>
+  </div>
+  <div class="pnum">06</div>
+</section>
+
+<!-- ══ 7 · 그래도 걸렸다 ══ -->
+<section class="slide ink" data-tr="cut" data-t="그래도 걸렸다">
+  <div class="at" style="left:120px;top:252px"><div class="kicker" style="color:#8A8475">걸러낸 물을 코에 넣자</div></div>
+  <div class="at" style="left:120px;top:348px;width:1560px">
+    <div class="t">이틀 만에<br><em style="color:#3FD3B8">독감에 걸렸다</em></div>
+  </div>
+  <div class="at frag" data-f="1" style="left:124px;top:772px;width:1300px">
+    <div class="s" style="font-size:36px;color:#D9D4C6;line-height:1.5">
+      세균이 한 마리도 없는 물이<br>독감을 옮겼다.</div>
+  </div>
+  <div class="pnum" style="color:#6A6456">07</div>
+</section>
+
+<!-- ══ 8 · 결론 : 크기 ══ -->
+<section class="slide" data-tr="slide" data-t="범인은 더 작았다" id="s-size">
+  <div class="at" style="left:120px;top:196px"><div class="kicker">관찰에서 내린 결론</div></div>
+  <div class="at" style="left:120px;top:278px;width:1500px">
+    <div class="t sm">범인은 세균보다<br><em>훨씬 작았다</em></div>
+  </div>
+  <div id="sizeWrap" class="at" style="left:140px;top:638px;width:1640px">
+    <div style="position:absolute;left:0;top:0;width:260px;text-align:right;font-size:30px;
+         color:var(--bact);font-weight:500;padding-top:8px">세균</div>
+    <div style="position:absolute;left:300px;top:0;width:1200px">
+      <div id="sizeBar"></div></div>
+    <div style="position:absolute;left:0;top:120px;width:260px;text-align:right;font-size:30px;
+         color:var(--viro);font-weight:500;padding-top:8px">바이러스</div>
+    <div style="position:absolute;left:300px;top:120px;height:46px;width:120px;
+         background:var(--viro);border-radius:3px"></div>
+    <div style="position:absolute;left:1520px;top:4px;font-family:'IBM Plex Mono',monospace;
+         font-size:28px;font-weight:600;color:var(--bact)">1000 nm</div>
+    <div style="position:absolute;left:1520px;top:124px;font-family:'IBM Plex Mono',monospace;
+         font-size:28px;font-weight:600;color:var(--viro)">100 nm</div>
+  </div>
+  <div class="at frag" data-f="1" style="left:440px;top:910px;width:1100px;text-align:center">
+    <div class="s" style="font-size:32px;color:var(--ink);font-weight:500">
+      딱 그 사이 크기의 구멍이 답을 갈랐다.</div>
+  </div>
+  <div class="pnum">08</div>
+</section>
+
+<!-- ══ 9 · 친구의 질문 ══ -->
+<section class="slide" data-tr="lift" data-t="친구의 질문">
+  <div class="at" style="left:120px;top:186px"><div class="kicker">친구가 묻는다면</div></div>
+  <div class="at" style="left:120px;top:272px;width:1620px">
+    <div class="s" style="font-size:44px;color:var(--ink2);line-height:1.4">
+      환자에게서 세균이 나왔으면<br>그 세균이 원인 아니야?</div>
+  </div>
+  <div class="at frag" data-f="1" style="left:120px;top:506px;width:1620px">
+    <div class="t sm">없을 때 안 생기고<br><em>넣을 때 생겨야</em> 원인이다</div>
+  </div>
+  <div class="at frag" data-f="2" style="left:124px;top:884px;width:1500px">
+    <div class="s" style="font-size:32px">파이퍼균은 그 시험을 통과하지 못했다.</div>
+  </div>
+  <div class="pnum">09</div>
+</section>
+
+<!-- ══ 10 · 마무리 ══ -->
+<section class="slide tint-v" data-tr="zoom" data-t="마무리">
+  <div class="at" style="left:120px;top:222px"><div class="kicker">오늘</div></div>
+  <div class="at" style="left:120px;top:312px;width:1600px">
+    <div class="t">해마다 맞는 예방주사가<br><em>여기서 시작됐다</em></div>
+  </div>
+  <div class="at frag" data-f="1" style="left:124px;top:694px;width:1620px">
+    <div class="s" style="font-size:38px;color:var(--ink);font-weight:500;line-height:1.5">
+      틀린 것은 관찰이 아니라<br>거기서 성급히 내린 결론이었다.</div>
+  </div>
+  <div class="at frag" data-f="2" style="left:124px;top:924px">
+    <div class="cap">이상으로 발표를 마치겠습니다</div>
+  </div>
+  <div class="pnum">10</div>
+</section>
+
+</div><!-- /stage -->
+
+<div id="dot"></div>
+<canvas id="pen"></canvas>
+<div id="lightbox"></div>
+
+<div id="hud">
+  <button id="bNotes" title="발표자 노트 (N)">노트</button>
+  <button id="bLaser" title="레이저 (L)">레이저</button>
+  <button id="bPen" title="펜 (D) · 지우기 (E)">펜</button>
+  <div id="hudR">
+    <button id="bOvw" title="전체 보기 (O)">전체</button>
+    <button id="bStudy" title="한눈에 보기 · 인쇄 (P)">인쇄</button>
+    <button id="bFull" title="전체화면 (F)">전체화면</button>
+  </div>
+</div>
+
+<div id="notes"><div class="in">
+  <div class="nh"><span class="nn" id="nN">01</span><span class="nt" id="nT">표지</span>
+    <span class="nx">N 키로 닫기</span></div>
+  <div id="nB"></div>
+</div></div>
+
+<div id="ovw"><div id="ovh">전체 보기 · 눌러서 이동 · O 키로 닫기</div><div id="ovg"></div></div>
+
+<script>
+/* ===== 발표자 노트 : 슬라이드 번호와 1:1 ===== */
+const NOTES=[
+ {t:"0:00 – 0:12",l:[["k","저희 모둠 주제는 독감입니다."],
+   ["","지금은 바이러스 때문이라는 걸 누구나 압니다. 백 년 전에는 달랐습니다. 저희는 그 생각이 뒤집힌 장면 하나를 가져왔습니다."]]},
+ {t:"0:12 – 0:36",l:[["","1918년, 전 세계에서 수천만 명이 독감으로 숨지는 대유행이 일어났습니다."],
+   ["k","의사들은 세균을 의심한 게 아니라, 세균 말고 다른 답을 떠올릴 이유가 없었습니다."],
+   ["","▶ 그리고 실제로 환자에게서 세균을 찾아냈습니다."],
+   ["","▶ 앞선 40년 동안 탄저균, 결핵균, 콜레라균까지 큰 병의 범인은 늘 세균이었기 때문입니다."]],
+  tip:"오른쪽 40년 숫자를 손으로 가리키며 말하세요."},
+ {t:"0:36 – 0:54",l:[["","게다가 그 세균은 이름까지 있었습니다."],
+   ["k","▶ 1892년 파이퍼가 독감 환자에게서 찾아낸 세균이라, 이름부터 인플루엔자균이었습니다."],
+   ["","▶ 그런데 진짜 범인이라면, 누가 조사해도 같은 결과가 나와야 합니다."]]},
+ {t:"0:54 – 1:18",l:[["","그런데 결과가 같지 않았습니다. 1918년 미국에서 나온 조사 결과입니다."],
+   ["k","어떤 병원은 환자 100명 중 4명에게서만 찾았고, 어떤 조사는 84명에게서 찾았습니다."],
+   ["","▶ 같은 세균인데 조사마다 달랐습니다."]],
+  tip:"막대가 다 자랄 때까지 3초쯤 기다렸다가 말하세요. 다시 보려면 R 키."},
+ {t:"1:18 – 1:36",l:[["k","더 결정적인 건 이겁니다. 아프지 않은 건강한 학생의 목에서도 41퍼센트나 같은 세균이 나왔습니다."],
+   ["","▶ 있다는 것과 일으킨다는 것은 다른 말이었습니다."]]},
+ {t:"1:36 – 2:04",l:[["","그래서 1933년, 영국 연구자들이 전혀 다른 방법을 씁니다."],
+   ["","독감에 걸린 사람의 목을 씻은 물을, 세균이 통과하지 못하는 거름종이에 걸렀습니다."],
+   ["","▶ 노란 세균은 구멍에 모두 걸립니다."],
+   ["k","▶ 그런데 청록색 바이러스만 그대로 지나갑니다."]],
+  tip:"애니메이션이 7초쯤 걸립니다. 걸리는 쪽과 지나가는 쪽을 손으로 가리키세요. R 키로 다시."},
+ {t:"2:04 – 2:18",l:[["k","걸러낸 물을 흰족제비 코에 넣었더니, 이틀 만에 열이 나고 독감에 걸렸습니다."],
+   ["","▶ 세균이 한 마리도 없는 물이 독감을 옮긴 것입니다."]]},
+ {t:"2:18 – 2:34",l:[["k","그래서 내린 결론은, 범인이 세균보다 훨씬 작다는 것이었습니다."],
+   ["","세균은 1000나노미터쯤, 독감 바이러스는 100나노미터쯤입니다."],
+   ["","▶ 딱 그 사이 크기의 구멍이 답을 갈랐습니다. 그게 바이러스였습니다."]]},
+ {t:"2:34 – 2:50",l:[["","만약 친구가 환자에게서 세균이 나왔으니 그게 원인 아니냐고 묻는다면,"],
+   ["k","▶ 없을 때 병이 안 생기고 넣었을 때 병이 생겨야 원인이라고 답하겠습니다."],
+   ["","▶ 파이퍼균은 그 시험을 통과하지 못했습니다."]]},
+ {t:"2:50 – 3:00",l:[["","범인을 바꾸자 대책도 바뀌었습니다. 오늘 우리가 해마다 맞는 독감 예방주사가 여기서 시작됐습니다."],
+   ["k","▶ 틀린 것은 관찰이 아니라, 거기서 성급히 내린 결론이었습니다."],
+   ["","▶ 이상으로 발표를 마치겠습니다."]]}
+];
+
+/* ===== 오도미터 : 자리마다 창 + 세로 띠, transform 으로만 ===== */
+const STRIP='<i>'+[0,1,2,3,4,5,6,7,8,9].map(d=>`<b>${d}</b>`).join('')+'</i>';
+function buildOdo(el){
+  el.innerHTML=String(+el.dataset.to).split('').map(()=>`<span class="w">${STRIP}</span>`).join('');
+}
+function rollOdo(el,on){
+  const to=String(+el.dataset.to).split('');
+  [...el.querySelectorAll('i')].forEach((i,k)=>{
+    i.style.transform=on?`translate3d(0,-${to[k]}em,0)`:'translate3d(0,0,0)';
+  });
+}
+document.querySelectorAll('.odo').forEach(buildOdo);
+
+/* ===== 거름종이 실험 ===== */
+const cvF=document.getElementById('cvFilter');
+const CW=1680, CH=470, FX=820;
+let parts=[], fraf=null, ft0=null, sick=0;
+function initParts(){
+  parts=[]; sick=0;
+  for(let i=0;i<54;i++) parts.push({t:'b',x:70+Math.random()*340,y:120+Math.random()*230,
+    vx:.62+Math.random()*.5,vy:(Math.random()-.5)*.4,r:8+Math.random()*3.5,a:Math.random()*6.3,s:false});
+  for(let i=0;i<140;i++) parts.push({t:'v',x:70+Math.random()*340,y:120+Math.random()*230,
+    vx:.95+Math.random()*.75,vy:(Math.random()-.5)*.55,r:2.8+Math.random()*1.3,a:Math.random()*6.3,s:false});
+}
+function ferret(c,x,y,ill){
+  c.save(); c.translate(x,y); c.scale(1.25,1.25);
+  c.fillStyle=ill?'#C9B18A':'#B8B2A4';
+  c.beginPath(); c.ellipse(0,0,52,26,0,0,7); c.fill();
+  c.beginPath(); c.ellipse(-46,-12,20,16,-.25,0,7); c.fill();
+  c.beginPath(); c.moveTo(44,-6); c.quadraticCurveTo(78,-26,88,-2);
+  c.quadraticCurveTo(76,-12,46,8); c.fill();
+  c.fillStyle=ill?'#A8905F':'#938D7E';
+  c.beginPath(); c.ellipse(-56,-22,6,7,0,0,7); c.fill();
+  c.fillStyle='#2E2B24'; c.beginPath(); c.arc(-54,-14,2.8,0,7); c.fill();
+  c.fillStyle=ill?'#B3342A':'#6E685C'; c.beginPath(); c.arc(-64,-9,3.6,0,7); c.fill();
+  for(let i=0;i<4;i++){ c.fillStyle=ill?'#C9B18A':'#B8B2A4';
+    c.beginPath(); c.ellipse(-30+i*20,24,7,9,0,0,7); c.fill(); }
+  if(ill>0){
+    c.strokeStyle=`rgba(179,52,42,${.3+.45*ill})`; c.lineWidth=2.6; c.lineCap='round';
+    for(let i=0;i<3;i++){ const a=.5+i*.3, L=20+i*10;
+      c.beginPath(); c.moveTo(-74,-12); c.lineTo(-74-Math.cos(a)*L,-12-Math.sin(a)*L); c.stroke(); }
+  }
+  c.restore();
+}
+function drawFilter(ts){
+  const c=cvF.getContext('2d');
+  if(ft0===null) ft0=ts;
+  const el=(ts-ft0)/1000;
+  c.clearRect(0,0,CW,CH); c.fillStyle='#FFFFFF'; c.fillRect(0,0,CW,CH);
+  c.fillStyle='#F7F5EF'; c.fillRect(56,96,CW-380,284);
+  c.strokeStyle='#E0DCD2'; c.lineWidth=2; c.strokeRect(56,96,CW-380,284);
+  c.fillStyle='#CFCABD'; c.fillRect(FX-20,96,40,284);
+  c.strokeStyle='#B5AF9F'; c.strokeRect(FX-20,96,40,284);
+  c.fillStyle='#F7F5EF';
+  for(let y=110;y<372;y+=13) c.fillRect(FX-20,y,40,4.4);
+
+  parts.forEach(p=>{
+    if(!p.s){
+      p.x+=p.vx; p.y+=p.vy; p.a+=.04;
+      if(p.y<112||p.y>364) p.vy*=-1;
+      if(p.t==='b'&&p.x+p.r>=FX-20){ p.x=FX-20-p.r; p.s=true; }
+      if(p.t==='v'&&p.x>CW-380) p.x=-10;
+    }
+    c.save(); c.translate(p.x,p.y); c.rotate(p.a);
+    if(p.t==='b'){ c.fillStyle=p.s?'#8D5F06':'#C9900F';
+      c.beginPath(); c.ellipse(0,0,p.r*1.6,p.r*.62,0,0,7); c.fill(); }
+    else{ c.fillStyle='#0B6E60'; c.beginPath(); c.arc(0,0,p.r,0,7); c.fill();
+      c.strokeStyle='rgba(11,110,96,.5)'; c.lineWidth=1.1;
+      for(let k=0;k<5;k++){ const a=k*1.257;
+        c.beginPath(); c.moveTo(Math.cos(a)*p.r,Math.sin(a)*p.r);
+        c.lineTo(Math.cos(a)*(p.r+3.6),Math.sin(a)*(p.r+3.6)); c.stroke(); } }
+    c.restore();
+  });
+
+  if(el>3.6) sick=Math.min(1,(el-3.6)/1.6);
+  ferret(c,CW-168,250,sick);
+  c.font='600 20px "IBM Plex Mono", monospace'; c.textAlign='center';
+  c.fillStyle='#A8730A'; c.fillText('세균', (56+FX)/2, 68);
+  c.fillStyle='#0B6E60'; c.fillText('바이러스', (FX+CW-380)/2, 68);
+  c.fillStyle='#9A958A'; c.font='17px "IBM Plex Mono", monospace';
+  c.fillText('거름종이', FX, 410);
+  c.fillStyle=sick>.5?'#B3342A':'#9A958A'; c.font='600 19px "IBM Plex Mono", monospace';
+  c.fillText(sick>.5?'이틀 뒤':'흰족제비', CW-168, 356);
+  c.textAlign='left';
+  if(el<7.4) fraf=requestAnimationFrame(drawFilter); else fraf=null;
+}
+function playFilter(){ if(fraf) cancelAnimationFrame(fraf); initParts(); ft0=null;
+  fraf=requestAnimationFrame(drawFilter); }
+
+/* ===== 슬라이드 ===== */
+const stage=document.getElementById('stage');
+const slides=[...document.querySelectorAll('.slide')];
+const prog=document.getElementById('prog');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR={cut:360,slide:620,zoom:780,lift:720};
+let cur=0, busy=false, fstep=0;
+
+function fit(){
+  const s=Math.min(innerWidth/1920, innerHeight/1080)*0.965;
+  stage.style.transform=`translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize',()=>{ sizePen(); study?fitStudy():fit(); }); fit();
+const pad=n=>String(n).padStart(2,'0');
+
+function fragMax(sl){ const v=[...sl.querySelectorAll('.frag')].map(e=>+e.dataset.f||0);
+  return v.length?Math.max(...v):0; }
+function applyFrag(sl,st){ sl.querySelectorAll('.frag').forEach(e=>
+  e.classList.toggle('on',(+e.dataset.f||0)<=st)); }
+
+function renderNotes(){
+  const n=NOTES[cur]; if(!n) return;
+  document.getElementById('nN').textContent=pad(cur+1)+' · '+n.t;
+  document.getElementById('nT').textContent=slides[cur].dataset.t;
+  document.getElementById('nB').innerHTML=
+    n.l.map(([c,t])=>`<p class="${c}">${t}</p>`).join('')+(n.tip?`<div class="tip">${n.tip}</div>`:'');
+}
+function hud(){ prog.style.width=((cur+1)/slides.length*100)+'%'; renderNotes(); }
+
+function onEnter(i){
+  const sl=slides[i];
+  if(fraf&&sl.id!=='s-filter'){ cancelAnimationFrame(fraf); fraf=null; }
+  sl.querySelectorAll('.odo').forEach(o=>rollOdo(o,false));
+  if(sl.id==='s-bars'){
+    sl.querySelectorAll('.bfill').forEach(f=>f.style.width='0');
+    requestAnimationFrame(()=>setTimeout(()=>{
+      sl.querySelectorAll('.bfill').forEach(f=>f.style.width=f.dataset.v+'%');
+      sl.querySelectorAll('.odo').forEach(o=>rollOdo(o,true));
+    },180));
+  }else if(sl.id==='s-filter') playFilter();
+  else if(sl.id==='s-size'){
+    const b=document.getElementById('sizeBar'); b.style.width='0';
+    requestAnimationFrame(()=>setTimeout(()=>b.style.width='1200px',180));
+  }else setTimeout(()=>sl.querySelectorAll('.odo').forEach(o=>rollOdo(o,true)),180);
+}
+function settle(to,from){
+  slides.forEach(s=>{ s.className=s.className.replace(/\s?(in|out)-[a-z]+/g,''); });
+  if(from!==to) from.classList.remove('active','go');
+  to.classList.add('active'); void to.offsetWidth; to.classList.add('go');
+  busy=false;
+}
+function jump(n,atEnd){
+  if(busy||n===cur||n<0||n>=slides.length) return;
+  const dir=n>cur?1:-1, from=slides[cur], to=slides[n], tr=to.dataset.tr||'slide';
+  cur=n; hud();
+  fstep=atEnd?fragMax(to):0; applyFrag(to,fstep);
+  if(reduce){ settle(to,from); onEnter(n); return; }
+  busy=true;
+  document.documentElement.style.setProperty('--dir',dir);
+  to.classList.add('active','in-'+tr);
+  if(DUR[tr]&&tr!=='cut') from.classList.add('out-'+tr);
+  void to.offsetWidth; to.classList.add('go');
+  setTimeout(()=>{ settle(to,from); onEnter(n); },DUR[tr]||620);
+}
+function next(){ if(busy) return;
+  if(fstep<fragMax(slides[cur])){ applyFrag(slides[cur],++fstep); return; } jump(cur+1); }
+function prev(){ if(busy) return;
+  if(fstep>0){ applyFrag(slides[cur],--fstep); return; } jump(cur-1,true); }
+
+/* ===== 레이저 ===== */
+const dot=document.getElementById('dot');
+let laser=false;
+function setLaser(v){ laser=v; dot.classList.toggle('on',v);
+  document.body.classList.toggle('laser',v);
+  document.getElementById('bLaser').classList.toggle('on',v); }
+addEventListener('mousemove',e=>{ if(laser){ dot.style.left=e.clientX+'px'; dot.style.top=e.clientY+'px'; }});
+
+/* ===== 펜 ===== */
+const pen=document.getElementById('pen'); let drawing=false, penOn=false, px=0, py=0;
+function sizePen(){ const d=Math.min(2,devicePixelRatio||1);
+  pen.width=innerWidth*d; pen.height=innerHeight*d;
+  pen.style.width=innerWidth+'px'; pen.style.height=innerHeight+'px';
+  const c=pen.getContext('2d'); c.setTransform(d,0,0,d,0,0);
+  c.lineCap='round'; c.lineJoin='round'; c.lineWidth=4; c.strokeStyle='#C8281E'; }
+sizePen();
+function setPen(v){ penOn=v; pen.classList.toggle('on',v);
+  document.getElementById('bPen').classList.toggle('on',v); }
+function clearPen(){ pen.getContext('2d').clearRect(0,0,pen.width,pen.height); }
+pen.addEventListener('pointerdown',e=>{ drawing=true; px=e.clientX; py=e.clientY; });
+pen.addEventListener('pointermove',e=>{ if(!drawing) return;
+  const c=pen.getContext('2d'); c.beginPath(); c.moveTo(px,py); c.lineTo(e.clientX,e.clientY); c.stroke();
+  px=e.clientX; py=e.clientY; });
+addEventListener('pointerup',()=>drawing=false);
+
+/* ===== 그림 확대 ===== */
+const lb=document.getElementById('lightbox');
+document.querySelectorAll('.zoomable').forEach(el=>{
+  el.addEventListener('click',e=>{
+    if(penOn) return;
+    e.stopPropagation();
+    lb.innerHTML=''; const c=el.cloneNode(true);
+    c.style.cssText='position:relative;left:0;top:0;transform:scale(1.08);transform-origin:center';
+    c.querySelectorAll('.bfill').forEach(f=>{ f.style.transition='none'; f.style.width=f.dataset.v+'%'; });
+    c.querySelectorAll('canvas').forEach(cv=>{
+      const src=document.getElementById(cv.id); if(!src) return;
+      const i=new Image(); i.src=src.toDataURL('image/png');
+      i.style.cssText='width:'+src.width+'px;height:'+src.height+'px';
+      cv.replaceWith(i);
+    });
+    lb.appendChild(c); lb.classList.add('on');
+  });
+});
+lb.addEventListener('click',()=>lb.classList.remove('on'));
+
+/* ===== 전체 보기 ===== */
+const ovw=document.getElementById('ovw'), ovg=document.getElementById('ovg');
+function buildOvw(){
+  ovg.innerHTML=''; const k=Math.min(360,(innerWidth-120)/4-18)/1920;
+  slides.forEach((sl,i)=>{
+    const t=document.createElement('div'); t.className='ovt'+(i===cur?' cur':'');
+    t.style.width=(1920*k)+'px'; t.style.height=(1080*k)+'px';
+    const sh=sl.cloneNode(true); sh.className='slide active go sh';
+    sh.style.cssText+=`;display:block;position:absolute;left:0;top:0;transform:scale(${k})`;
+    sh.querySelectorAll('.enter,.frag').forEach(e=>{ e.style.opacity='1'; e.style.transform='none'; });
+    sh.querySelectorAll('.bfill').forEach(f=>{ f.style.transition='none'; f.style.width=f.dataset.v+'%'; });
+    const sb=sh.querySelector('#sizeBar'); if(sb){ sb.style.transition='none'; sb.style.width='1200px'; }
+    sh.querySelectorAll('.odo').forEach(o=>{ o.textContent=String(+o.dataset.to); });
+    sh.querySelectorAll('canvas').forEach(cv=>{
+      const src=document.getElementById(cv.id); const im=document.createElement('img');
+      im.width=cv.width; im.height=cv.height;
+      try{ if(src) im.src=src.toDataURL('image/png'); }catch(_){}
+      cv.replaceWith(im);
+    });
+    t.appendChild(sh);
+    const lab=document.createElement('div'); lab.className='lb'; lab.textContent=sl.dataset.t;
+    const ix=document.createElement('div'); ix.className='ix'; ix.textContent=pad(i+1);
+    t.append(lab,ix);
+    t.onclick=()=>{ ovw.classList.remove('on'); ovg.innerHTML=''; jump(i); };
+    ovg.appendChild(t);
+  });
+}
+function toggleOvw(){ if(ovw.classList.contains('on')){ ovw.classList.remove('on'); ovg.innerHTML=''; return; }
+  buildOvw(); ovw.classList.add('on'); }
+ovw.addEventListener('click',e=>{ if(e.target===ovw){ ovw.classList.remove('on'); ovg.innerHTML=''; }});
+
+/* ===== 한눈에 보기 · 인쇄 ===== */
+let study=false;
+function fitStudy(){ const k=Math.min(1,(innerWidth-40)/1920);
+  stage.style.transform=`scale(${k})`; stage.style.left=((innerWidth-1920*k)/2)+'px';
+  document.body.style.height=(slides.length*1104*k+40)+'px'; }
+function toggleStudy(){
+  study=!study; document.body.classList.toggle('study',study);
+  if(study){
+    slides.forEach(sl=>{
+      sl.querySelectorAll('.bfill').forEach(f=>{ f.style.transition='none'; f.style.width=f.dataset.v+'%'; });
+      sl.querySelectorAll('.odo').forEach(o=>{ o.textContent=String(+o.dataset.to); });
+    });
+    const sb=document.getElementById('sizeBar'); sb.style.transition='none'; sb.style.width='1200px';
+    fitStudy();
+  }else{
+    document.body.style.height=''; stage.style.left=''; scrollTo(0,0); fit();
+    document.querySelectorAll('.odo').forEach(buildOdo);
+    slides.forEach((s,i)=>{ if(i!==cur) s.classList.remove('active'); });
+    applyFrag(slides[cur],fstep); onEnter(cur);
+  }
+  document.getElementById('bStudy').classList.toggle('on',study);
+}
+
+/* ===== 조작 : 방향키와 스페이스바만. 클릭으로는 안 넘어감 ===== */
+document.getElementById('bNotes').onclick=()=>{ const n=document.getElementById('notes');
+  n.classList.toggle('on'); document.getElementById('bNotes').classList.toggle('on'); };
+document.getElementById('bLaser').onclick=()=>setLaser(!laser);
+document.getElementById('bPen').onclick=()=>{ setPen(!penOn); if(!penOn) clearPen(); };
+document.getElementById('bOvw').onclick=toggleOvw;
+document.getElementById('bStudy').onclick=toggleStudy;
+document.getElementById('bFull').onclick=()=>{ document.fullscreenElement?document.exitFullscreen():
+  (document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()); };
+
+/* 단축키는 e.code 로 판정 — 한/영 상태와 상관없이 작동 */
+addEventListener('keydown',e=>{
+  const c=e.code;
+  if(c==='ArrowRight'||c==='PageDown'||c==='Space'||c==='Enter'){ e.preventDefault(); next(); }
+  else if(c==='ArrowLeft'||c==='PageUp'){ e.preventDefault(); prev(); }
+  else if(c==='Home') jump(0);
+  else if(c==='End') jump(slides.length-1);
+  else if(c==='KeyN'){ const n=document.getElementById('notes');
+    n.classList.toggle('on'); document.getElementById('bNotes').classList.toggle('on'); }
+  else if(c==='KeyL') setLaser(!laser);
+  else if(c==='KeyD'){ setPen(!penOn); if(!penOn) clearPen(); }
+  else if(c==='KeyE') clearPen();
+  else if(c==='KeyR') onEnter(cur);
+  else if(c==='KeyO'){ e.preventDefault(); toggleOvw(); }
+  else if(c==='KeyP'){ e.preventDefault(); toggleStudy(); }
+  else if(c==='KeyF'){ document.fullscreenElement?document.exitFullscreen():
+    (document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()); }
+  else if(c==='Escape'){ ovw.classList.remove('on'); ovg.innerHTML=''; lb.classList.remove('on');
+    if(penOn){ setPen(false); clearPen(); } if(laser) setLaser(false); if(study) toggleStudy(); }
+  else if(/^Digit[0-9]$/.test(c)){ const d=+c.slice(5); jump(d===0?9:d-1); }
+});
+
+hud(); applyFrag(slides[0],0); initParts();
+drawFilter(performance.now()); if(fraf){ cancelAnimationFrame(fraf); fraf=null; }
+</script>
+</body>
+</html>

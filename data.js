@@ -10,6 +10,7 @@ window.SITE = {
   /* 발표 (HTML 프레젠테이션). slides 폴더에 파일을 넣고 여기에 적어요.
      public 이 false 면 사이트 비밀번호로 잠겨요. */
   decks: [
+    { id: 'd-flu', title: '독감의 원인을 다시 찾다', date: '12.01', slides: 10, public: false, url: 'slides/flu.html' },
     { id: 'd-apple', title: '사과 한 알', date: '11.19', slides: 10, public: false, url: 'slides/apple.html' }
   ],
 
