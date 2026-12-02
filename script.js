@@ -2654,11 +2654,11 @@
   }
 
   /* ---------- 홈: 오늘의 문제 메모, 오늘의 단어 메모, 오늘의 우리말 카드 ---------- */
-  var WS_KEY = 'mybase-words-seen';
-  function wsLoad() { try { var o = JSON.parse(localStorage.getItem(WS_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  /* 본 단어는 store.wordsSeen 에 날짜별로 저장해요(드라이브로 올라가서 위젯도 같이 빼요). */
+  function wsLoad() { var o = store.wordsSeen; return o && typeof o === 'object' ? JSON.parse(JSON.stringify(o)) : {}; }
   function wsSave(o) {
     Object.keys(o).sort().reverse().slice(7).forEach(function (k) { delete o[k]; });
-    try { localStorage.setItem(WS_KEY, JSON.stringify(o)); } catch (e) {}
+    store.wordsSeen = o; saveStore();
   }
   function homeReading() {
     var r = readings && readings[0]; if (!r) return null;
@@ -2745,6 +2745,20 @@
     if (kr) { any = true; kr.kowords.slice(0, 3).forEach(function (x, i) { row.appendChild(koCard(x, i)); }); }
     root.hidden = !any;
   }
+  /* 위젯 앱 연결: 안드로이드에서 '나' 메뉴의 '위젯 연결'을 누르면 위젯 앱에 드라이브 주소와 열쇠를 넘겨요.
+     위젯 앱이 없으면 설치 파일(APK)을 받아요. 설치한 뒤 한 번 더 누르면 연결돼요. */
+  (function () {
+    var wl = document.getElementById('widget-link');
+    if (!wl || !driveOn || !/Android/i.test(navigator.userAgent)) return;
+    var APK = 'https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk';
+    wl.hidden = false;
+    wl.addEventListener('click', function (e) {
+      e.preventDefault();
+      location.href = 'intent://setup?u=' + encodeURIComponent(DRIVE.url) + '&k=' + encodeURIComponent(DRIVE.key) +
+        '#Intent;scheme=mybasewidget;package=io.github.jejubadang28.mybasewidget;S.browser_fallback_url=' + encodeURIComponent(APK) + ';end';
+    });
+  })();
+
   /* 알림창: 남은 오늘의 단어와 오늘의 문제를 메모처럼 띄워요. 다 보거나 다 풀면 사라져요. */
   shadeProviders.push(function () {
     var out = {}, r = homeReading(), left = wordsLeft(r);

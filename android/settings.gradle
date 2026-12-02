@@ -1,0 +1,17 @@
+// MY BASE 위젯 앱 (안드로이드). GitHub Actions 의 "위젯 앱 만들기"가 APK 로 만들어요.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "mybasewidget"
+include ':app'
