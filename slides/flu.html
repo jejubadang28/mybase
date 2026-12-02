@@ -109,7 +109,7 @@ body.laser{cursor:none}
 /* ---- 숫자 오도미터 ---- */
 .odo{display:inline-flex;align-items:flex-start;white-space:nowrap;
      font-family:"Gothic A1",sans-serif;font-weight:900;font-variant-numeric:tabular-nums}
-.odo .w{display:inline-block;overflow:hidden;height:1em;line-height:1}
+.odo .w{display:inline-block;overflow:hidden;height:.78em;line-height:1}
 .odo i{display:block;font-style:normal;
        transition:transform .72s var(--ease)}
 .odo i b{display:block;height:1em;line-height:1;font-weight:900;text-align:center}
@@ -297,7 +297,8 @@ body.study #stage{touch-action:auto}
   <h1 class="at t lg enter d1" style="left:120px;top:372px">독감의 원인을<br><span class="hv">다시 찾다</span></h1>
   <div class="at rule enter d2" style="left:124px;top:650px"></div>
   <div class="at s enter d3" style="left:120px;top:706px">세균이 범인이라고 믿었던 15년,<br>그 답이 어떻게 뒤집혔는지 따라가 봅니다.</div>
-  <div class="at s enter d4" style="left:120px;top:880px;font-weight:700;color:var(--ink)">3학년 4반 · 발표자 이현준</div>
+  <div class="at s enter d4" style="left:120px;top:842px;font-weight:700;color:var(--ink)">3학년 4반 · 발표자 이현준</div>
+  <div class="at s sm enter d4" style="left:120px;top:900px">함께한 사람 오루아 · 김범구 · 김영서</div>
 
   <div class="at enter d2" style="left:1180px;top:200px;width:620px;height:620px">
     <div class="vglow" style="width:600px;height:600px"></div>
@@ -538,36 +539,33 @@ body.study #stage{touch-action:auto}
 <section class="slide" data-t="친구에게 하는 답">
   <div class="at kick enter" style="left:120px;top:110px">질문 3</div>
 
-  <div class="quote enter d1" style="left:120px;top:176px;width:1680px">
+  <div class="quote enter d1" style="left:120px;top:170px;width:1680px">
     <div class="q">환자에게서 세균이 나왔잖아. 그러면 그 세균이 원인인 거 아니야?</div>
     <div class="who">친구의 말</div>
   </div>
 
-  <h2 class="at t enter d2" style="left:120px;top:420px;width:1680px">
-    함께 있다고 해서 원인은 아닙니다
+  <h2 class="at t enter d2" style="left:120px;top:410px;width:1680px">
+    같이 있었던 건 맞습니다. 원인은 아닙니다
   </h2>
 
-  <div class="at s frag" data-f="1" style="left:120px;top:580px;width:1680px">
-    원인이라면 <b>없을 때는 병이 생기지 않고, 넣으면 병이 생겨야</b> 합니다.<br>
-    파이퍼균은 이 시험을 통과하지 못했습니다.
+  <div class="oc enter d3" style="left:120px;top:566px;width:810px;height:300px">
+    <div class="h">상관관계 · 있음</div>
+    <div class="b" style="color:var(--bact)">세균과 독감이 함께 나타난 건 사실입니다.</div>
+    <div class="cap" style="margin-top:16px;font-size:26px;line-height:1.5">
+      다만 조사마다 4%에서 84%까지 달랐으니,<br>그 관계도 약했습니다.
+    </div>
+  </div>
+  <div class="oc go2 frag" data-f="1" style="left:990px;top:566px;width:810px;height:300px">
+    <div class="h">인과관계 · 없음</div>
+    <div class="b" style="color:var(--viro)">세균이 독감을 일으킨 것은 아닙니다.</div>
+    <div class="cap" style="margin-top:16px;font-size:26px;line-height:1.5">
+      아프지 않은 사람에게도 있었고,<br>세균을 없앤 액체로도 병이 옮았습니다.
+    </div>
   </div>
 
-  <div class="at frag" data-f="2" style="left:120px;top:738px;width:520px">
-    <div class="s sm" style="font-weight:700;color:var(--flag)">아프지 않은 사람에게도 있었다</div>
-    <div class="cap" style="margin-top:8px">있어도 병이 생기지 않았습니다</div>
-  </div>
-  <div class="at frag" data-f="3" style="left:700px;top:738px;width:520px">
-    <div class="s sm" style="font-weight:700;color:var(--flag)">조사마다 비율이 달랐다</div>
-    <div class="cap" style="margin-top:8px">늘 함께 있지도 않았습니다</div>
-  </div>
-  <div class="at frag" data-f="4" style="left:1280px;top:738px;width:520px">
-    <div class="s sm" style="font-weight:700;color:var(--flag)">없애도 병은 옮았다</div>
-    <div class="cap" style="margin-top:8px">없어도 병이 생겼습니다</div>
-  </div>
-
-  <div class="ans frag" data-f="4" style="top:872px">
+  <div class="ans frag" data-f="2" style="top:902px">
     <div class="lb">질문 3 의 답</div>
-    <div class="tx">나왔다는 것은 함께 있었다는 뜻일 뿐입니다. 없앴을 때 병이 사라지는지까지 확인해야 원인이라고 말할 수 있습니다.</div>
+    <div class="tx">함께 나타나는 것과 원인인 것은 다릅니다. 약한 상관관계는 있었지만 인과관계는 없었습니다.</div>
   </div>
 </section>
 
@@ -581,11 +579,12 @@ body.study #stage{touch-action:auto}
     1918년의 의사들은 잘못 본 것이 아닙니다. 세균은 정말로 거기 있었습니다.<br>
     다만 거기 있다는 사실만으로 원인이라고 결론지은 것이 문제였습니다.
   </div>
-  <div class="at frag" data-f="1" style="left:120px;top:702px;width:1140px">
-    <div class="t sm">범인을 바로잡자 <span class="hv">해마다 맞는 독감 예방주사</span>가 시작됐습니다</div>
+  <div class="at frag" data-f="1" style="left:120px;top:662px;width:1180px">
+    <div class="t sm">범인을 바로잡자<br><span class="hv">해마다 맞는 독감 예방주사</span>가 시작됐습니다</div>
   </div>
-  <div class="at s enter d4" style="left:120px;top:916px;font-weight:700;color:var(--ink)">
-    이상으로 발표를 마치겠습니다. 3학년 4반 이현준
+  <div class="at s enter d4" style="left:120px;top:880px;font-weight:700;color:var(--ink)">
+    이상으로 발표를 마치겠습니다.<br>
+    <span style="font-weight:400;font-size:29px;color:var(--ink2)">3학년 4반 이현준 · 오루아 · 김범구 · 김영서</span>
   </div>
 
   <div class="at enter d2" style="left:1320px;top:360px;width:420px;height:420px">
@@ -641,7 +640,7 @@ body.study #stage{touch-action:auto}
 /* ===== 발표자 노트 : 슬라이드 번호와 1:1 (5분 기준) ===== */
 const NOTES=[
  {t:"0:00 ~ 0:20",l:[
-   ["k","저희 주제는 독감입니다."],
+   ["k","3학년 4반 이현준, 오루아, 김범구, 김영서입니다. 저희 주제는 독감입니다."],
    ["","독감이 바이러스 때문이라는 건 지금은 누구나 압니다. 백 년 전에는 달랐습니다."],
    ["","저희는 그 답이 뒤집힌 장면을 따라가 보려고 합니다."]],
   tip:"화면의 바이러스 모형이 돌아가는 동안 말하세요. 표면의 돌기를 손으로 가리키면 좋습니다."},
@@ -696,19 +695,19 @@ const NOTES=[
    ["","▶ 두 번째 질문의 답을 정리하면, 관찰은 세균을 걸러낸 액체로도 독감이 옮았다는 것이고, 결론은 원인이 세균보다 작은 바이러스라는 것입니다."]],
   tip:"관찰과 결론 두 칸이 학습지 표와 같은 자리입니다. 사진은 눌러서 크게 볼 수 있습니다."},
 
- {t:"3:55 ~ 4:35",l:[
+ {t:"3:55 ~ 4:30",l:[
    ["","이제 세 번째 질문입니다. 친구가 이렇게 말한다면요."],
-   ["k","함께 있다고 해서 원인은 아닙니다."],
-   ["","▶ 원인이라면 없을 때는 병이 생기지 않고, 넣으면 병이 생겨야 합니다."],
-   ["","▶ 그런데 아프지 않은 사람에게도 있었고 ▶ 조사마다 비율이 달랐고 ▶ 없애도 병은 옮았습니다."],
-   ["k","▶ 그래서 저는 이렇게 답하겠습니다. 나왔다는 건 함께 있었다는 뜻일 뿐이고, 원인이라고 하려면 없앴을 때 병이 사라지는지까지 확인해야 한다고요."]],
-  tip:"세 근거를 하나씩 띄우면서 손가락으로 세어 보이면 좋습니다."},
+   ["k","같이 있었던 건 맞습니다. 그런데 원인은 아닙니다."],
+   ["","세균과 독감이 함께 나타난 건 사실이니 상관관계는 있습니다. 다만 조사마다 4퍼센트에서 84퍼센트까지 달랐으니, 그 관계도 약했습니다."],
+   ["k","▶ 인과관계는 없습니다. 아프지 않은 사람에게도 있었고, 세균을 없앤 액체로도 병이 옮았으니까요."],
+   ["","▶ 그래서 저는 이렇게 답하겠습니다. 약한 상관관계는 있었지만 인과관계는 없었다고요."]],
+  tip:"왼쪽 칸과 오른쪽 칸을 차례로 가리키면 대비가 분명해집니다."},
 
  {t:"4:35 ~ 5:00",l:[
    ["","1918년의 의사들은 잘못 본 게 아닙니다. 세균은 정말로 거기 있었습니다."],
    ["k","틀린 것은 관찰이 아니라, 거기서 성급히 내린 결론이었습니다."],
    ["","▶ 범인을 바로잡자 대책도 바뀌었습니다. 오늘 우리가 해마다 맞는 독감 예방주사가 여기서 시작됐습니다."],
-   ["","▶ 이상으로 발표를 마치겠습니다."]]}
+   ["","▶ 이상으로 3학년 4반 이현준, 오루아, 김범구, 김영서의 발표를 마치겠습니다."]]}
 ];
 
 /* ===== 3D 바이러스 모형 : 피보나치 구면에 돌기 배치 ===== */
@@ -760,10 +759,13 @@ function buildOdo(el){
   el.innerHTML=String(+el.dataset.to).split('').map(()=>`<span class="w">${STRIP}</span>`).join('');
   rollOdo(el,false);
 }
+/* 창(.w)이 글자 칸(1em)보다 작아서, 숫자를 0.07em 올려 창 가운데 맞춰요.
+   이러면 위아래 숫자의 자투리가 창에 걸리지 않아요. */
+const ODO_OFF=0.07;
 function rollOdo(el,on){
   const digits=(on?String(+el.dataset.to):odoFrom(el)).split('');
   [...el.querySelectorAll('i')].forEach((i,k)=>{
-    i.style.transform=`translate3d(0,-${digits[k]}em,0)`;
+    i.style.transform=`translate3d(0,-${(+digits[k]+ODO_OFF).toFixed(3)}em,0)`;
   });
 }
 document.querySelectorAll('.odo').forEach(buildOdo);
@@ -775,9 +777,9 @@ let parts=[], fraf=null, ft0=null, sick=0;
 function initParts(){
   parts=[]; sick=0;
   for(let i=0;i<54;i++) parts.push({t:'b',x:70+Math.random()*340,y:120+Math.random()*230,
-    vx:.62+Math.random()*.5,vy:(Math.random()-.5)*.4,r:8+Math.random()*3.5,a:Math.random()*6.3,s:false});
+    vx:1.5+Math.random()*1.1,vy:(Math.random()-.5)*.7,r:8+Math.random()*3.5,a:Math.random()*6.3,s:false});
   for(let i=0;i<140;i++) parts.push({t:'v',x:70+Math.random()*340,y:120+Math.random()*230,
-    vx:.95+Math.random()*.75,vy:(Math.random()-.5)*.55,r:2.8+Math.random()*1.3,a:Math.random()*6.3,s:false});
+    vx:2.3+Math.random()*1.7,vy:(Math.random()-.5)*.9,r:2.8+Math.random()*1.3,a:Math.random()*6.3,s:false});
 }
 function ferret(c,x,y,ill){
   c.save(); c.translate(x,y); c.scale(1.25,1.25);
@@ -829,7 +831,7 @@ function drawFilter(ts){
     c.restore();
   });
 
-  if(el>3.6) sick=Math.min(1,(el-3.6)/1.6);
+  if(el>1.9) sick=Math.min(1,(el-1.9)/1.1);
   ferret(c,CW-168,250,sick);
   c.font='600 20px "IBM Plex Mono", monospace'; c.textAlign='center';
   c.fillStyle='#A8730A'; c.fillText('세균', (56+FX)/2, 68);
@@ -839,7 +841,7 @@ function drawFilter(ts){
   c.fillStyle=sick>.5?'#B3342A':'#9A958A'; c.font='600 19px "IBM Plex Mono", monospace';
   c.fillText(sick>.5?'이틀 뒤 독감':'흰족제비', CW-168, 356);
   c.textAlign='left';
-  if(el<7.4) fraf=requestAnimationFrame(drawFilter); else fraf=null;
+  if(el<4.2) fraf=requestAnimationFrame(drawFilter); else fraf=null;
 }
 function playFilter(){ if(fraf) cancelAnimationFrame(fraf); initParts(); ft0=null;
   fraf=requestAnimationFrame(drawFilter); }
