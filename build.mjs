@@ -30,6 +30,26 @@ console.log(DRIVE_URL ? '구글 드라이브 연결: 켜짐' : '구글 드라이
 const driveApp = DRIVE_URL ? `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL, key: DRIVE_KEY })};\n` : '';
 const drivePublic = DRIVE_URL ? `<script>window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};</script>\n` : '';
 
+// 앱에서 발표의 '공개하기'나 '지우기'를 누르면 드라이브 기록(data.json)의 siteDecks 에 적혀요.
+// 여기서 그 기록을 읽어 와서 사이트를 그대로 맞춰요. 못 읽으면 data.js 에 적힌 대로만 만들어요.
+async function driveStore() {
+  if (!DRIVE_URL || !DRIVE_KEY) return null;
+  try {
+    const r = await fetch(DRIVE_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'load', key: DRIVE_KEY }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const j = await r.json();
+    return j && j.ok && j.data && typeof j.data === 'object' ? j.data : null;
+  } catch (e) {
+    console.log('드라이브 기록을 읽지 못했어요. data.js 에 적힌 대로 만들어요. (' + ((e && e.message) || e) + ')');
+    return null;
+  }
+}
+const remembered = await driveStore();
+const deckMarks = remembered && remembered.siteDecks && typeof remembered.siteDecks === 'object' ? remembered.siteDecks : {};
+
 const read = (p) => readFileSync(p, 'utf8');
 const readJson = (p, fallback) => (existsSync(p) ? JSON.parse(read(p)) : fallback);
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script');
@@ -63,10 +83,25 @@ try {
 } catch (e) { ttLive = null; }
 console.log(ttLive ? `나이스 시간표: ${Object.keys(ttLive.days || {}).length}일 치 (받은 때 ${ttLive.fetchedAt})` : '나이스 시간표: 없음 (기본 시간표만)');
 
+// ---------- 자료 목록 읽기 (data.js) ----------
+const ctx = { window: {} };
+vm.createContext(ctx);
+vm.runInContext(read('data.js'), ctx);
+const S = ctx.window.SITE || {};
+// 앱에서 지운 발표는 빼고, 공개·비공개를 바꾼 발표는 바꾼 대로 써요.
+const gone = (S.decks || []).filter((d) => deckMarks[d.id] && deckMarks[d.id].hidden);
+const decks = (S.decks || []).filter((d) => gone.indexOf(d) === -1).map((d) => {
+  const k = deckMarks[d.id];
+  return k && typeof k.public === 'boolean' ? { ...d, public: k.public } : d;
+});
+for (const d of gone) console.log(`발표 "${d.title}" 은 앱에서 지웠어요. 사이트에 넣지 않아요.`);
+for (const d of decks) {
+  if (!!d.public !== !!(S.decks || []).filter((x) => x.id === d.id)[0].public) console.log(`발표 "${d.title}" 은 앱에서 ${d.public ? '공개' : '나만 보기'}로 바꿨어요.`);
+}
 // ---------- 앱 한 파일로 합치기 ----------
 let app = read('app.html');
 app = swap(app, '<link rel="stylesheet" href="style.css">', `<style>\n${read('style.css')}\n</style>`, 'app.html 스타일');
-app = swap(app, '<script src="data.js"></script>', `<script>\n${safe(read('data.js'))}\n${safe(driveApp)}window.READING = ${safe(JSON.stringify(READING))};\nwindow.TT_LIVE = ${safe(JSON.stringify(ttLive))};\n</script>`, 'app.html 자료');
+app = swap(app, '<script src="data.js"></script>', `<script>\n${safe(read('data.js'))}\nwindow.SITE.decks = ${safe(JSON.stringify(decks))};\n${safe(driveApp)}window.READING = ${safe(JSON.stringify(READING))};\nwindow.TT_LIVE = ${safe(JSON.stringify(ttLive))};\n</script>`, 'app.html 자료');
 app = swap(app, '<script src="script.js"></script>', `<script>\n${safe(read('script.js'))}\n</script>`, 'app.html 동작');
 app = swap(app, 'class="logout" href="index.html"', 'class="logout" href="index.html?staticrypt_logout"', 'app.html 로그아웃');
 writeFileSync('.build/index.html', app);
@@ -83,14 +118,10 @@ execFileSync('npx', [
 if (!existsSync('dist/index.html')) throw new Error('[멈춤] 잠근 파일(dist/index.html)이 만들어지지 않았어요.');
 
 // ---------- 공개 자료실 ----------
-const ctx = { window: {} };
-vm.createContext(ctx);
-vm.runInContext(read('data.js'), ctx);
-const S = ctx.window.SITE || {};
 const pub = {
   name: S.name || 'MY BASE',
   files: (S.files || []).filter((f) => f.public),
-  decks: (S.decks || []).filter((d) => d.public),
+  decks: decks.filter((d) => d.public),
   events: [], periods: [], timetable: {}, links: [],
 };
 writeFileSync('dist/public.js', `/* 공개로 표시한 자료만 들어 있어요. build.mjs 가 만들어요. */\nwindow.SITE = ${JSON.stringify(pub, null, 2)};\n`);
@@ -104,8 +135,10 @@ cpSync('icons', 'dist/icons', { recursive: true });
 
 // ---------- 발표 (slides 폴더) ----------
 if (existsSync('slides')) {
-  const open = new Set((S.decks || []).filter((d) => d.public && /^slides\//.test(d.url || '')).map((d) => d.url.slice('slides/'.length)));
-  const all = readdirSync('slides');
+  const fileOf = (d) => (/^slides\/[^/]+$/.test(d.url || '') ? d.url.slice('slides/'.length) : null);
+  const open = new Set(decks.filter((d) => d.public).map(fileOf).filter(Boolean));
+  const dropped = new Set(gone.map(fileOf).filter(Boolean));
+  const all = readdirSync('slides').filter((f) => !dropped.has(f));
   const locked = all.filter((f) => /\.html?$/i.test(f) && !open.has(f));
   mkdirSync('dist/slides', { recursive: true });
   for (const f of all) if (!locked.includes(f)) cpSync(`slides/${f}`, `dist/slides/${f}`, { recursive: true });

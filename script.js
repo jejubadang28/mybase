@@ -179,7 +179,36 @@
   var withShare = page === 'app';
   var driveFiles = [], driveDecks = [], driveInbox = [];
   function allFiles() { return driveInbox.concat(driveFiles, SITE.files); }
-  function allDecks() { return driveDecks.concat(SITE.decks); }
+  /* 사이트에 들어 있는 발표(data.js). 공개하기·지우기를 누르면 기록에 적어 두고,
+     사이트를 다시 올릴 때 build.mjs 가 그 기록을 그대로 따라요. */
+  function deckMarks() {
+    if (page !== 'app') return {};
+    if (!store.siteDecks || typeof store.siteDecks !== 'object') store.siteDecks = {};
+    return store.siteDecks;
+  }
+  var siteDeckList = null;
+  function siteDecks() {
+    if (!siteDeckList) {
+      var m = deckMarks();
+      siteDeckList = (SITE.decks || []).map(function (d) {
+        var k = m[d.id] || {};
+        return Object.assign({}, d, {
+          site: true,
+          built: !!d.public,
+          hidden: !!k.hidden,
+          public: typeof k.public === 'boolean' ? k.public : !!d.public
+        });
+      });
+    }
+    return siteDeckList.filter(function (d) { return !d.hidden; });
+  }
+  function markSiteDeck(d, patch) {
+    var m = deckMarks(), k = m[d.id] || (m[d.id] = {});
+    Object.keys(patch).forEach(function (key) { k[key] = patch[key]; d[key] = patch[key]; });
+    saveStore();
+  }
+  function allDecks() { return driveDecks.concat(siteDecks()); }
+  onStoreReload(function () { siteDeckList = null; renderDecks(); updateCounts(); });
   function whenText(ms) {
     var d = new Date(ms), k = ymd(d), tk = ymd(new Date());
     if (k === tk) return '오늘';
@@ -541,17 +570,24 @@
     var link = document.getElementById('sh-link');
     var copy = document.getElementById('sh-copy');
     var sw = document.getElementById('sh-public');
-    sw.checked = pub; sw.disabled = !shItem.drive;
-    var del = document.getElementById('sh-delete'); if (del) del.hidden = !shItem.drive;
+    var mine = !!(shItem.drive || shItem.site);
+    /* 사이트에 들어 있는 발표는 바꾼 내용이 다음에 사이트를 올릴 때 들어가요. */
+    var waiting = !!shItem.site && shItem.public !== shItem.built;
+    sw.checked = pub; sw.disabled = !mine;
+    var del = document.getElementById('sh-delete'); if (del) del.hidden = !mine;
     var inbox = !!shItem.inbox;
     link.parentNode.hidden = inbox && !pub;
     document.getElementById('sh-keep').hidden = !inbox;
     document.getElementById('sh-done').hidden = inbox;
     document.getElementById('sh-title').textContent = inbox ? '받은 파일' : '공유하기';
     st.className = 'sh-state ' + (pub ? 'public' : 'private');
-    st.textContent = (inbox ? '보낸 사람: ' + (shItem.from || '이름 없음') + (shItem.note ? '\n남긴 말: ' + shItem.note : '') + '\n' : '') + (pub ? '공개 자료실에 보여요. 링크가 있으면 누구나 로그인 없이 볼 수 있어요.' : '나만 볼 수 있어요.');
-    link.value = pub ? shareUrl(shItem.id) : '공개로 바꾸면 링크가 생겨요';
-    link.disabled = !pub; copy.disabled = !pub;
+    st.textContent = (inbox ? '보낸 사람: ' + (shItem.from || '이름 없음') + (shItem.note ? '\n남긴 말: ' + shItem.note : '') + '\n' : '')
+      + (waiting
+        ? (pub ? '공개로 바꿨어요. 사이트를 다시 올리면 링크가 열려요.' : '나만 보기로 바꿨어요. 사이트를 다시 올리면 공개 자료실에서 내려가요.')
+        : (pub ? '공개 자료실에 보여요. 링크가 있으면 누구나 로그인 없이 볼 수 있어요.' : '나만 볼 수 있어요.'));
+    var linkOn = pub && !waiting;
+    link.value = linkOn ? shareUrl(shItem.id) : (waiting ? '사이트를 다시 올리면 링크가 생겨요' : '공개로 바꾸면 링크가 생겨요');
+    link.disabled = !linkOn; copy.disabled = !linkOn;
   }
   function openShare(type, id, opener) {
     if (!shModal) return;
@@ -566,6 +602,13 @@
   if (shModal) {
     document.getElementById('sh-public').addEventListener('change', function () {
       var sw = this, want = sw.checked, item = shItem;
+      if (item.site) {
+        markSiteDeck(item, { public: want });
+        if (shItem === item) syncShare();
+        renderDecks(); updateCounts();
+        toast(want ? '공개로 바꿨어요. 사이트를 다시 올리면 링크가 열려요' : '나만 보기로 바꿨어요. 사이트를 다시 올리면 내려가요', 4500);
+        return;
+      }
       if (!item.drive) { sw.checked = !!item.public; return; }
       sw.disabled = true;
       drive('share', { id: item.driveId, public: want }).then(function () {
@@ -638,7 +681,21 @@
 
     var shDel = document.getElementById('sh-delete');
     if (shDel) shDel.addEventListener('click', function () {
-      var item = shItem; if (!item || !item.drive) return;
+      var item = shItem; if (!item) return;
+      if (item.site) {
+        closeModal(shModal);
+        askChoice('지우기', '"' + (item.title || item.name) + '" 을 지울까요?', [{ label: '지우기', sub: '사이트를 다시 올리면 발표에서 없어져요', danger: true, run: function () {
+          markSiteDeck(item, { hidden: true });
+          renderDecks(); updateCounts(); renderGlance();
+          toast('지웠어요', 6000, { label: '되돌리기', run: function () {
+            markSiteDeck(item, { hidden: false });
+            renderDecks(); updateCounts(); renderGlance();
+            toast('되돌렸어요');
+          } });
+        } }]);
+        return;
+      }
+      if (!item.drive) return;
       closeModal(shModal);
       askChoice('지우기', '"' + (item.title || item.name) + '" 을 지울까요?', [{ label: '지우기', sub: '드라이브 휴지통으로 옮겨요', danger: true, run: function () {
         drive('remove', { id: item.driveId }).then(function () {
