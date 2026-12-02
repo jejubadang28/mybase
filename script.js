@@ -1453,7 +1453,7 @@
     if (!store.marks || typeof store.marks !== 'object') { if (!create) return null; store.marks = {}; }
     var m = store.marks[date];
     if (!m && create) m = store.marks[date] = {};
-    if (m) ['quiz', 'keyq', 'recall', 'gloss'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
+    if (m) ['quiz', 'keyq', 'recall', 'gloss', 'book'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
     if (m && !Array.isArray(m.unknown)) m.unknown = [];
     return m || null;
   }
@@ -1585,7 +1585,7 @@
     });
   }
   function markNewReading() { renderGlance(); }
-  function initReadingUI() { if (R && document.getElementById('rd-latest')) { renderReadingList(); renderStatus(); markNewReading(); } }
+  function initReadingUI() { if (R && document.getElementById('rd-latest')) { renderReadingList(); renderStatus(); markNewReading(); renderHomeStudy(); syncShade(); } }
   onStoreReload(function () { if (!R) return; applyLocalResults(); initReadingUI(); });
   /* 아침 작업이 드라이브 'MY BASE 읽기 기록' 폴더에 올린 reading-날짜.json 을 받아 와요.
      받은 것은 이 기기에 저장해 두고, 다음에는 바뀐 날만 다시 받아요. */
@@ -1634,7 +1634,7 @@
       var before = readings.map(function (r) { return r.date; });
       mergeDrive(c); initReadingUI();
       var h = location.hash, m = /^#read-(.+)$/.exec(h);
-      if (routeFn && (h === '#reading' || h === '#roots' || h === '#test' || (h === '#drill' && !drill.round) || (m && before.indexOf(m[1]) === -1))) routeFn(true);
+      if (routeFn && (h === '#reading' || h === '#roots' || h === '#test' || h === '#book' || (h === '#drill' && !drill.round) || (m && before.indexOf(m[1]) === -1))) routeFn(true);
     }).catch(function () {});
   }
   function startReading(d) {
@@ -1651,7 +1651,7 @@
       document.getElementById('rd-latest').textContent = '읽기 자료를 불러오는 중이에요…';
       loadReadingFiles().then(function (d) {
         startReading(d);
-        if (routeFn && /^#(read-|drill|roots|test)/.test(location.hash)) routeFn(true);
+        if (routeFn && /^#(read-|drill|roots|test|book)/.test(location.hash)) routeFn(true);
       }).catch(function () {
         setReading(null);
         document.getElementById('rd-latest').textContent = '읽기 자료를 불러오지 못했어요. reading 폴더에 index.json이 있는지 확인해 주세요.';
@@ -1772,6 +1772,22 @@
     });
     $('rd-hl').addEventListener('click', function () { hlOn = !hlOn; try { localStorage.setItem('mb-hl', hlOn ? '1' : '0'); } catch (e) {} applyHl(); });
     applyHl();
+    document.querySelectorAll('#rd-lang [data-lang]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        rdLang = b.getAttribute('data-lang'); try { localStorage.setItem('mb-lang', rdLang); } catch (e) {}
+        hideWord(); applyLang();
+      });
+    });
+  }
+  /* 한국어 모드: 영어만, 같이 보기(문단마다 해석), 한국어만. 해석이 있는 글에서만 버튼이 보여요. */
+  var rdLang = 'en';
+  try { rdLang = localStorage.getItem('mb-lang') || 'en'; } catch (e) {}
+  function applyLang() {
+    var box = $('rd-articles'), seg = $('rd-lang'); if (!box || !seg) return;
+    var on = seg.hidden ? 'en' : rdLang;
+    box.classList.remove('lang-en', 'lang-both', 'lang-ko'); box.classList.add('lang-' + on);
+    seg.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === rdLang ? 'true' : 'false'); });
+    $('rd-hl').hidden = on === 'ko';
   }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   var tally = null;
@@ -1949,8 +1965,13 @@
     r.articles.forEach(function (a) {
       var art = el('article', 'art'); art.setAttribute('data-a', a.id);
       art.appendChild(el('span', 'art-tag', a.tag));
+      var ko = Array.isArray(a.ko) ? a.ko : [];
       var h = el('h2', '', a.title); h.setAttribute('lang', 'en'); art.appendChild(h);
-      a.paragraphs.forEach(function (p) { var pe = el('p'); pe.setAttribute('lang', 'en'); pe.appendChild(richText(p, r.gloss, true)); art.appendChild(pe); });
+      if (a.titleKo) { h.classList.add('has-ko'); art.appendChild(el('p', 'ko-t', a.titleKo)); }
+      a.paragraphs.forEach(function (p, pi) {
+        var pe = el('p'); pe.setAttribute('lang', 'en'); pe.appendChild(richText(p, r.gloss, true)); art.appendChild(pe);
+        if (ko[pi]) { pe.classList.add('has-ko'); art.appendChild(el('p', 'ko-p', ko[pi])); }
+      });
       if (a.source) art.appendChild(el('span', 'src', '출처: ' + a.source));
       ab.appendChild(art);
       if (a.keyQ) step('핵심 질문', function (node, done, st) {
@@ -2006,6 +2027,8 @@
     });
 
     markSavedWords();
+    $('rd-lang').hidden = !r.articles.some(function (a) { return Array.isArray(a.ko) && a.ko.length; });
+    applyLang();
     $('rd-go-quiz').hidden = !rdSteps.length;
     var allDone = rdSteps.length && rdSteps.every(function (st) { return st.answered; });
     if (allDone) { updateTally(); $('rd-result').textContent = resultText(r) || ''; rdStage('done'); }
@@ -2479,6 +2502,263 @@
   viewHooks.drill = renderDrill;
   viewHooks.roots = renderRoots;
   viewHooks.test = renderTest;
+  viewHooks.book = renderBook;
+
+  /* ---------- 오늘의 문제 (기출정식 고2 문제편) ----------
+     아침 작업이 그날 읽기 파일의 book 에 문항을 넣어요: { mode, stage, items, bonus, note }.
+     문항은 { key, ch, n, label, page, slot, kind, answer, why, choices, words }. 지문은 책에 있고 앱에서는 번호만 눌러요.
+     푼 기록은 marks[날짜].book[key] = { status, picked, reason } 으로 드라이브 readmarks 에 같이 올라가요. */
+  var BK_NUM = ['①', '②', '③', '④', '⑤'];
+  var BK_REASONS = ['단어 뜻', '흐름 방향', '바꿔 말하기', '시간'];
+  function bkKey(it) { return it.key || (it.ch + '-' + it.n); }
+  function bkMarks(date) { var m = marksFor(date, false); return (m && m.book) || {}; }
+  function bookReading() {
+    var r = (readings || []).filter(function (x) { return x.book && Array.isArray(x.book.items) && x.book.items.length; })[0];
+    if (!r) return null;
+    return (parseYmd(ymd(new Date())) - parseYmd(r.date)) / 864e5 <= 3 ? r : null;
+  }
+  function bkState(r) {
+    var bm = bkMarks(r.date), items = r.book.items;
+    var done = items.filter(function (it) { return bm[bkKey(it)] && bm[bkKey(it)].status; });
+    return { n: items.length, done: done.length, right: done.filter(function (it) { return bm[bkKey(it)].status === 'correct'; }).length };
+  }
+  function bkPages(items) {
+    var seen = [];
+    items.forEach(function (it) { var p = String(it.page || '').replace(/쪽$/, ''); if (p && seen.indexOf(p) === -1) seen.push(p); });
+    return seen.length ? seen.join('·') + '쪽' : '';
+  }
+  function bkTitle(r) {
+    var B = r.book, pg = bkPages(B.items);
+    return (B.mode === 'review' ? '다시 풀 문제 ' : '오늘의 문제 ') + B.items.length + '개' + (pg ? ' · ' + pg : '');
+  }
+  function bkAfter() { if (document.body.getAttribute('data-view') === 'book') bkSummary(bookReading()); renderHomeStudy(); syncShade(); }
+  function bookItem(r, it, bonus) {
+    var key = bkKey(it), saved = bkMarks(r.date)[key] || null;
+    var card = el('div', 'bk-item' + (bonus ? ' bonus' : ''));
+    var head = el('div', 'bk-head');
+    head.appendChild(el('b', '', it.label || (it.ch + '장 ' + it.n + '번')));
+    var meta = el('span', 'bk-meta');
+    if (it.page) meta.appendChild(el('span', 'bk-chip', String(it.page).replace(/쪽$/, '') + '쪽'));
+    if (it.slot) meta.appendChild(el('span', 'bk-chip', '수능 ' + String(it.slot).replace(/번$/, '') + '번'));
+    head.appendChild(meta); card.appendChild(head);
+    if (it.tip) card.appendChild(el('p', 'bk-tip', it.tip));
+    if (Array.isArray(it.words) && it.words.length) {
+      var wd = el('div', 'bk-words'); wd.appendChild(el('span', 'bk-wl', '풀기 전에 볼 단어'));
+      it.words.forEach(function (w) {
+        var c = el('span', 'bk-w'), e = el('b', '', w.w || w.word || ''); e.setAttribute('lang', 'en');
+        c.appendChild(e); c.appendChild(document.createTextNode(' ' + (w.ko || ''))); wd.appendChild(c);
+      });
+      card.appendChild(wd);
+    }
+    function rec(data) {
+      var m = marksFor(r.date, true), prev = m.book[key] || {};
+      m.book[key] = { label: it.label || key, status: data.status, picked: data.picked === undefined ? null : data.picked,
+        reason: data.status === 'correct' || data.status === 'done' ? null : (prev.reason || null), bonus: !!bonus, at: new Date().toISOString() };
+      saveMark(r.date); bkAfter();
+    }
+    // 기출에 적용하기처럼 정답이 책에 있는 부분은 스스로 표시해요.
+    if (it.kind === 'self' || !it.answer) {
+      card.appendChild(el('p', 'bk-self', it.note || '정답과 해설이 책에 있어요. 책으로 채점한 뒤 눌러 주세요.'));
+      var row = el('div', 'bk-selfrow');
+      [['done', '다 했어요'], ['hard', '어려웠어요']].forEach(function (p) {
+        var b = el('button', 'chip-btn', p[1]); b.type = 'button';
+        b.setAttribute('aria-pressed', saved && saved.status === p[0] ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          row.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          rec({ status: p[0] });
+        });
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+      return card;
+    }
+    if (it.choices) card.appendChild(el('p', 'bk-choices', it.choices));
+    var nums = el('div', 'bk-nums'), btns = [], fb = el('div', 'bk-fb');
+    var idk = el('button', 'idk', '모르겠어요'); idk.type = 'button';
+    function reasonRow() {
+      var wrap = el('div', 'bk-reason'), cur = (bkMarks(r.date)[key] || {}).reason;
+      wrap.appendChild(el('p', 'bk-rq', '어디서 막혔어요? 하나만 골라 주세요'));
+      var row = el('div', 'chips');
+      BK_REASONS.forEach(function (t) {
+        var c = el('button', 'chip-btn', t); c.type = 'button'; c.setAttribute('aria-pressed', cur === t ? 'true' : 'false');
+        c.addEventListener('click', function () {
+          row.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); });
+          var m = marksFor(r.date, true); if (m.book[key]) { m.book[key].reason = t; saveMark(r.date); }
+        });
+        row.appendChild(c);
+      });
+      wrap.appendChild(row);
+      return wrap;
+    }
+    function reveal(pick, status) {
+      btns.forEach(function (b) {
+        var v = b.getAttribute('data-v'); b.disabled = true;
+        if (v === it.answer) b.classList.add('right');
+        if (status === 'wrong' && v === pick) b.classList.add('wrong');
+      });
+      idk.disabled = true; if (status === 'unknown') idk.classList.add('picked');
+      var ok = status === 'correct', f = el('p', 'fb ' + (ok ? 'ok' : 'no'));
+      f.appendChild(el('b', '', ok ? '맞았어요' : '정답은 ' + it.answer));
+      if (it.why) f.appendChild(document.createTextNode(it.why));
+      fb.textContent = ''; fb.appendChild(f);
+      if (!ok) fb.appendChild(reasonRow());
+    }
+    BK_NUM.forEach(function (v) {
+      var b = el('button', '', v); b.type = 'button'; b.setAttribute('data-v', v); b.setAttribute('aria-label', v + '번 고르기');
+      b.addEventListener('click', function () { var st = v === it.answer ? 'correct' : 'wrong'; reveal(v, st); rec({ picked: v, status: st }); });
+      nums.appendChild(b); btns.push(b);
+    });
+    idk.addEventListener('click', function () { reveal(null, 'unknown'); rec({ picked: null, status: 'unknown' }); });
+    card.appendChild(nums); card.appendChild(idk); card.appendChild(fb);
+    if (saved && saved.status) reveal(saved.picked, saved.status);
+    return card;
+  }
+  function bkSummary(r) {
+    var out = $('bk-sum'); if (!out) return;
+    out.textContent = '';
+    if (!r) return;
+    var s = bkState(r);
+    if (s.done < s.n) { out.appendChild(el('span', 'muted', s.done + ' / ' + s.n + ' 풀었어요')); return; }
+    var selfOnly = r.book.items.every(function (it) { return it.kind === 'self' || !it.answer; });
+    out.appendChild(el('b', '', selfOnly ? '오늘 몫을 다 했어요' : s.n + '문항 중 ' + s.right + '개 맞았어요'));
+    if (!selfOnly && s.right < s.n) out.appendChild(el('span', 'muted', '틀린 문항은 일요일에 다시 나와요.'));
+  }
+  function renderBook() {
+    var box = $('bk-list'); if (!box) return;
+    box.textContent = ''; $('bk-more').textContent = '';
+    var r = bookReading(), B = r && r.book;
+    $('bk-howto').hidden = !B;
+    if (!B) {
+      $('bk-kicker').textContent = ''; $('bk-h').textContent = '오늘의 문제'; $('bk-sub').textContent = '';
+      box.appendChild(el('p', 'muted center', '추천 문제가 아직 없어요. 평일 아침 읽기와 함께 골라 둬요.'));
+      bkSummary(null); return;
+    }
+    $('bk-kicker').textContent = dayLabel(parseYmd(r.date)) + (B.stage ? ' · ' + B.stage : '');
+    $('bk-h').textContent = B.mode === 'review' ? '다시 풀기' : '오늘의 문제';
+    $('bk-sub').textContent = (B.book || '기출정식 고2 문제편') + ' · ' + B.items.length + '문항' + (bkPages(B.items) ? ' · ' + bkPages(B.items) : '');
+    if (B.note) box.appendChild(el('p', 'bk-note', B.note));
+    B.items.forEach(function (it) { box.appendChild(bookItem(r, it, false)); });
+    if (Array.isArray(B.bonus) && B.bonus.length) {
+      var bm = bkMarks(r.date), started = B.bonus.some(function (it) { return bm[bkKey(it)]; });
+      var bx = el('div', 'bk-bonus'); bx.hidden = !started;
+      bx.appendChild(el('h2', 'sec-h', '한 문제 더'));
+      B.bonus.forEach(function (it) { bx.appendChild(bookItem(r, it, true)); });
+      box.appendChild(bx);
+      if (!started) {
+        var more = el('button', 'btn outline', '한 문제 더 풀기 (선택)'); more.type = 'button';
+        more.addEventListener('click', function () { bx.hidden = false; more.remove(); bx.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); });
+        $('bk-more').appendChild(more);
+      }
+    }
+    bkSummary(r);
+  }
+
+  /* ---------- 홈: 오늘의 문제 메모, 오늘의 단어 메모, 오늘의 우리말 카드 ---------- */
+  var WS_KEY = 'mybase-words-seen';
+  function wsLoad() { try { var o = JSON.parse(localStorage.getItem(WS_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function wsSave(o) {
+    Object.keys(o).sort().reverse().slice(7).forEach(function (k) { delete o[k]; });
+    try { localStorage.setItem(WS_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function homeReading() {
+    var r = readings && readings[0]; if (!r) return null;
+    return (parseYmd(ymd(new Date())) - parseYmd(r.date)) / 864e5 <= 1 ? r : null;
+  }
+  function wordsLeft(r) {
+    if (!r) return [];
+    var g = r.gloss || {}, ks = Object.keys(g), sd = wsLoad()[r.date] || {};
+    var pick = ks.filter(function (k) { return g[k] && g[k].isNew; });
+    if (!pick.length) pick = ks.slice(0, 5);
+    return pick.filter(function (k) { return !sd[k]; }).map(function (k) { return { w: k, ko: g[k].ko || '' }; });
+  }
+  function koParts(x) {
+    if (Array.isArray(x.parts)) return x.parts.map(function (p) { return { s: p.s || '', m: p.m || '' }; }).filter(function (p) { return p.s; });
+    return String(x.split || '').split('+').map(function (t) {
+      t = t.trim(); var mm = /^(.+?)\s*\((.+)\)$/.exec(t);
+      return mm ? { s: mm[1], m: mm[2] } : { s: t, m: '' };
+    }).filter(function (p) { return p.s; });
+  }
+  function koCard(x, i) {
+    var b = el('button', 'kocard'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+    b.appendChild(el('span', 'ko-no', String(i + 1).padStart(2, '0')));
+    b.appendChild(el('span', 'ko-word', x.word || ''));
+    var ps = el('span', 'ko-parts');
+    koParts(x).forEach(function (p, j) {
+      if (j) ps.appendChild(el('span', 'ko-plus', '+'));
+      var c = el('span', 'ko-part'); c.appendChild(el('b', '', p.s)); if (p.m) c.appendChild(el('small', '', p.m)); ps.appendChild(c);
+    });
+    b.appendChild(ps);
+    var back = el('span', 'ko-back');
+    if (x.meaning) back.appendChild(el('span', 'ko-mean', x.meaning));
+    if (x.trap) { var tr = el('span', 'ko-trap'); tr.appendChild(el('b', '', '헷갈리는 점 ')); tr.appendChild(document.createTextNode(x.trap)); back.appendChild(tr); }
+    if (x.example) back.appendChild(el('span', 'ko-ex', x.example));
+    if (x.en) { var en = el('span', 'ko-en', '영어로 '); var ew = el('b', '', x.en); ew.setAttribute('lang', 'en'); en.appendChild(ew); back.appendChild(en); }
+    b.appendChild(back);
+    b.appendChild(el('span', 'ko-hint', '뜻 보기'));
+    b.addEventListener('click', function () { var on = b.classList.toggle('open'); b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+    return b;
+  }
+  function renderHomeStudy() {
+    var root = document.getElementById('home-study'); if (!root) return;
+    var any = false;
+    // 오늘의 문제
+    var bR = bookReading(), hb = $('hs-book'); hb.textContent = '';
+    var bs = bR && bkState(bR);
+    hb.hidden = !bs || bs.done >= bs.n;
+    if (!hb.hidden) {
+      any = true;
+      var ring = el('span', 'ring'); ring.style.setProperty('--p', String(Math.round(bs.done / bs.n * 100)));
+      ring.appendChild(el('span', '', bs.done + '/' + bs.n)); hb.appendChild(ring);
+      var tx = el('span', 'tx', '📒 ' + bkTitle(bR));
+      tx.appendChild(el('small', '', bR.book.items.map(function (it) { return it.label || bkKey(it); }).join(', ') + (bR.book.mode === 'review' ? ' · 일요일 다시 풀기' : ' · 저녁에 풀어요')));
+      hb.appendChild(tx); hb.appendChild(chevronIcon());
+    }
+    // 오늘의 단어 (메모처럼, 봤으면 체크)
+    var r = homeReading(), left = wordsLeft(r), wl = $('hs-wlist'); wl.textContent = '';
+    $('hs-words').hidden = !left.length;
+    if (left.length) {
+      any = true;
+      $('hs-words-h').textContent = '오늘의 단어 ' + left.length + '개';
+      $('hs-words-all').href = '#read-' + r.date;
+      left.forEach(function (x) {
+        var li = el('li', 'wm');
+        var cb = el('button', 'check-btn'); cb.type = 'button'; cb.setAttribute('aria-label', x.w + ' 봤어요'); cb.appendChild(el('span'));
+        cb.addEventListener('click', function () {
+          cb.classList.add('on'); li.classList.add('leaving');
+          setTimeout(function () {
+            var s = wsLoad(); s[r.date] = s[r.date] || {}; s[r.date][x.w] = 1; wsSave(s);
+            renderHomeStudy(); syncShade();
+            toast('봤어요', 4000, { label: '되돌리기', run: function () { var s2 = wsLoad(); if (s2[r.date]) delete s2[r.date][x.w]; wsSave(s2); renderHomeStudy(); syncShade(); } });
+          }, still ? 0 : 220);
+        });
+        li.appendChild(cb);
+        var t = el('span', 'tx'), w = el('b', 'wm-w', x.w); w.setAttribute('lang', 'en');
+        t.appendChild(w); t.appendChild(el('span', 'wm-k', x.ko));
+        li.appendChild(t); wl.appendChild(li);
+      });
+    }
+    // 오늘의 우리말 (뜻을 잘못 알기 쉬운 말을 글자 뜻으로 나눠 보기)
+    var kr = (readings || []).filter(function (x) { return Array.isArray(x.kowords) && x.kowords.length; })[0];
+    if (kr && (parseYmd(ymd(new Date())) - parseYmd(kr.date)) / 864e5 > 3) kr = null;
+    var row = $('hs-ko-row'); row.textContent = '';
+    $('hs-ko').hidden = !kr;
+    if (kr) { any = true; kr.kowords.slice(0, 3).forEach(function (x, i) { row.appendChild(koCard(x, i)); }); }
+    root.hidden = !any;
+  }
+  /* 알림창: 남은 오늘의 단어와 오늘의 문제를 메모처럼 띄워요. 다 보거나 다 풀면 사라져요. */
+  shadeProviders.push(function () {
+    var out = {}, r = homeReading(), left = wordsLeft(r);
+    if (left.length) {
+      var lines = left.slice(0, 8).map(function (x) { return '• ' + x.w + '  ' + x.ko; });
+      if (left.length > 8) lines.push('… 외 ' + (left.length - 8) + '개');
+      out['memo-words'] = { title: '오늘의 단어 ' + left.length + '개', body: lines.join('\n'), url: './' };
+    }
+    var b = bookReading(), s = b && bkState(b);
+    if (s && s.done < s.n) {
+      out['memo-book'] = { title: '📒 ' + bkTitle(b), body: b.book.items.map(function (it) { return '• ' + (it.label || bkKey(it)) + (it.page ? '  ' + String(it.page).replace(/쪽$/, '') + '쪽' : ''); }).join('\n'), url: './#book' };
+    }
+    return out;
+  });
 
   /* ---------- 자주 가는 사이트 (메뉴 안) ---------- */
   var siteBox = document.getElementById('sites');
@@ -2646,7 +2926,7 @@
         var valid = ['read', 'event'].indexOf(name) === -1 && Array.prototype.some.call(views, function (v) { return v.getAttribute('data-view') === name; });
         if (!valid) { viewName = (name === 'event-edit' || name === 'event-new') ? 'calendar' : 'home'; navName = viewName; }
       }
-      if (['drill', 'roots', 'test'].indexOf(viewName) !== -1) navName = 'reading';
+      if (['drill', 'roots', 'test', 'book'].indexOf(viewName) !== -1) navName = 'reading';
       if (viewName !== 'read' && typeof hideWord === 'function') hideWord();
       closeMenus(); showBar();
       document.body.setAttribute('data-view', viewName);

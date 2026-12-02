@@ -71,6 +71,17 @@
     <div class="today-links" id="today-links"></div>
     <ul class="items" id="items" aria-label="할 일과 메모"></ul>
     <button class="text-btn" type="button" id="items-more" hidden></button>
+    <div class="study" id="home-study" hidden>
+      <a class="study-book" id="hs-book" href="#book" hidden></a>
+      <div id="hs-words" hidden>
+        <p class="study-h"><b id="hs-words-h">오늘의 단어</b><a class="text-btn small" id="hs-words-all" href="#reading">글에서 보기</a></p>
+        <ul class="items words-memo" id="hs-wlist" aria-label="오늘의 단어"></ul>
+      </div>
+      <section id="hs-ko" hidden aria-labelledby="hs-ko-h">
+        <p class="study-h"><b id="hs-ko-h">오늘의 우리말</b><span>짐작해 보고 눌러서 뜻 보기</span></p>
+        <div class="ko-row" id="hs-ko-row"></div>
+      </section>
+    </div>
     <p class="notify-ask" hidden><button class="text-btn small" type="button">알림 켜기</button><span>메모와 오늘 일정을 알림창에 띄워요</span></p>
   </section>
 
@@ -78,6 +89,7 @@
   <section class="view narrow" data-view="reading" data-title="아침 읽기" aria-label="아침 읽기" hidden>
     <div class="hero-block" id="rd-latest"></div>
     <nav class="quiet-row wrap" aria-label="연습">
+      <a class="text-btn" href="#book">오늘의 문제</a>
       <a class="text-btn" href="#drill">반복 테스트</a>
       <a class="text-btn" href="#roots">단어 조각</a>
       <a class="text-btn" href="#test" id="rd-test-link" hidden>주간 점검</a>
@@ -129,6 +141,11 @@
         <summary><span id="rd-words-sum">오늘의 단어</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <div class="gloss-grid" id="rd-gloss"></div>
       </details>
+      <div class="seg sm" id="rd-lang" role="group" aria-label="한국어 모드" hidden>
+        <button type="button" data-lang="en" aria-pressed="true">영어</button>
+        <button type="button" data-lang="both" aria-pressed="false">같이 보기</button>
+        <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
+      </div>
       <div class="quiet-row tight"><button class="text-btn small" type="button" id="rd-hl">형광펜 끄기</button></div>
       <div id="rd-articles"></div>
       <div class="center-actions"><button class="btn primary lg" type="button" id="rd-go-quiz">문제 풀기</button></div>
@@ -174,9 +191,9 @@
       <h1 id="rt-h">단어 조각</h1>
       <p class="muted">조각으로 나누면 처음 보는 단어도 뜻이 보여요.</p>
     </div>
-    <div class="seg" role="group" aria-label="조각 종류">
+    <div class="seg" role="group" aria-label="조각 종류" hidden>
       <button type="button" data-track="en" aria-pressed="true">영어 어근</button>
-      <button type="button" data-track="ko" aria-pressed="false">한자어</button>
+      <button type="button" data-track="ko" aria-pressed="false" hidden>한자어</button>
     </div>
     <div id="rt-box"></div>
   </section>
@@ -190,6 +207,19 @@
       <p class="score" id="ts-score" aria-live="polite"></p>
     </div>
     <div id="ts-box"></div>
+  </section>
+
+  <!-- ======================= 오늘의 문제 (문제집) ======================= -->
+  <section class="view narrow" data-view="book" data-title="오늘의 문제" aria-labelledby="bk-h" hidden>
+    <div class="page-head">
+      <p class="kicker" id="bk-kicker"></p>
+      <h1 id="bk-h">오늘의 문제</h1>
+      <p class="muted" id="bk-sub"></p>
+    </div>
+    <p class="bk-howto muted center" id="bk-howto">책으로 풀고, 고른 번호만 눌러요. 바로 정답과 한 줄 해설이 나와요.</p>
+    <div class="bk-list" id="bk-list"></div>
+    <p class="bk-sum" id="bk-sum" aria-live="polite"></p>
+    <div class="center-actions tight" id="bk-more"></div>
   </section>
 
   <!-- ======================= 캘린더 ======================= -->

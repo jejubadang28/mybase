@@ -44,7 +44,9 @@ reading/
 | `gloss` | 본문에 나온 모든 기본형 단어의 뜻. `{ "기본형": { "ko", "parts", "isNew", "note", "choices", "answer" } }`. `choices` 는 반복 테스트의 보기로 써요 |
 | `quiz` | 뜻 고르기 문제 |
 | `recall` | 떠올리기 문제 (`cloze`, `ko2en`, `pattern` 세 종류) |
-| `roots` | 오늘의 단어 조각. `en`(영어 어근), `ko`(한자어) |
+| `roots` | 오늘의 단어 조각. `en`(영어 어근). `ko`(한자어)는 2026-12-03부터 만들지 않아요(예전 날 것만 보여요) |
+| `kowords` | 홈의 "오늘의 우리말" 카드 3개. 뜻을 잘못 알기 쉬운 우리말을 글자 뜻으로 나눠 보여 줘요(아래 표) |
+| `book` | 문제집 "오늘의 문제". 평일에는 추천 문항, 일요일에는 그 주에 틀린 문항(아래 표) |
 | `rootQuiz` | 단어 조각 퀴즈. `{ "en": [문제…], "ko": [문제…] }` — quizzes, hquizzes 문서의 `questions` 그대로 |
 | `test` | 일요일에만. 주간 점검 `{ "title", "passage": { "paragraphs" }, "items": [문항…] }` — tests 문서 그대로 |
 | `result` | 처음에는 `null`. 사이트에서 다 풀면 결과가 들어가요 |
@@ -57,7 +59,22 @@ reading/
 | `tag` | `AI`, `수학`, `물리`, `화학`, `생명`, `우주`, `역사`, `인물`, `자연`, `심리`, `게임`, `말`, `스포츠`, `지리`, `예술`, `생활` 중 하나 |
 | `title`, `source` | 제목, 출처(주소나 글) |
 | `paragraphs` | 문단 목록. 목표 단어는 `{{보이는 형태|기본형}}` 으로 표시 (예: `{{adapted|adapt}}`) |
+| `ko`, `titleKo` | 한국어 모드(글 해석 보기)에 쓰는 문단별 해석과 제목 해석. `ko` 는 `paragraphs` 와 개수·순서가 같아요. 있으면 읽기 화면에 "영어 · 같이 보기 · 한국어" 버튼이 나와요 |
 | `keyQ` | 핵심 질문 `{ "question", "choices"(4개), "answer", "explain" }` |
+
+**오늘의 우리말 (`kowords` 안, 3개)**
+
+`{ "word": "작위적이다", "parts": [{ "s": "작", "m": "지을" }, { "s": "위", "m": "할" }, { "s": "적", "m": "~의" }], "meaning": "자연스럽지 않고 일부러 꾸민 티가 나다", "trap": "헷갈리기 쉬운 점", "example": "예문", "en": "contrived" }`
+- 글자는 한글 소리와 뜻만 써요(한자는 쓰지 않아요). `parts` 대신 `"split": "작(지을) + 위(할) + 적"` 도 돼요.
+
+**오늘의 문제 (`book`)**
+
+`{ "mode": "new" | "review", "stage": "어휘·요약·장문", "book": "기출정식 고2 문제편", "note": "", "items": [문항…], "bonus": [문항…] }`
+- 문항: `{ "key": "3-01", "ch": 3, "n": "01", "label": "3장 01번", "page": 46, "slot": 30, "kind": "choice" | "self", "answer": "③", "why": "한 줄 해설", "choices": "(7장만) 보기 글", "words": [{ "w": "empathy", "ko": "공감" }] }`
+- 지문은 책에 있어요. 앱에서는 ①~⑤만 누르고, 바로 정답과 `why` 가 나와요. 틀리면 이유(단어 뜻, 흐름 방향, 바꿔 말하기, 시간)를 하나 골라요.
+- `kind: "self"` 는 "기출에 적용하기"처럼 정답이 책에 있는 부분이에요. "다 했어요 / 어려웠어요"만 눌러요.
+- `bonus` 는 "한 문제 더(선택)"예요.
+- 홈 메모와 알림창에 "📒 오늘의 문제 2개 · 46·153쪽"이 다 풀 때까지 떠 있어요.
 
 **떠올리기 (`recall` 안)**
 
@@ -105,6 +122,7 @@ reading/
 | `unknown`, `quiz`, `keyq`, `recall` | readmarks 문서와 같아요. status 는 `correct`, `wrong`, `unknown`(모르겠어요) | `readmarks/<날짜>` |
 | `roots.en`, `roots.ko` | `{ "q1": { "status", "picked" } }`. status 에 `unsure`(맞혔지만 헷갈려요)도 있어요 | `marks/<날짜>`, `hmarks/<날짜>` 의 `results` |
 | `test` | `{ "items": { "t1": { "section", "status", "picked" 또는 "typed" } }, "summary" }` | `testmarks/<날짜>` |
+| `book` | `{ "3-01": { "label", "status", "picked", "reason", "bonus", "at" } }`. status 는 `correct`, `wrong`, `unknown`, 스스로 표시한 `done`, `hard`. reason 은 틀린 이유 | `bookplan/main` (진도와 틀린 문항) |
 | `result`, `doneAt`, `gloss`, `at` | 사이트 안에서만 써요 | 옮기지 않아요 |
 
 ## 6. 지금 아침 읽기 자료에서 옮길 때

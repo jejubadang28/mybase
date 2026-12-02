@@ -804,3 +804,109 @@ body[data-swipe="right"] .view:not([hidden]) { animation: swipe-from-left .22s e
 
 /* 알림 켜기 안내 (알림을 아직 허락하지 않았을 때만) */
 .notify-ask { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+
+/* ---------- 홈: 공부 메모 (오늘의 문제, 오늘의 단어, 오늘의 우리말) ---------- */
+.study { width: 100%; display: flex; flex-direction: column; margin-top: 12px; }
+.study-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 0 2px; padding: 0 4px 0 16px; font-size: 13px; color: var(--muted); }
+.study-h b { font-weight: 500; color: var(--ink2); font-size: 14px; }
+.study-book {
+  display: flex; align-items: center; gap: 12px; min-height: 60px; margin-top: 8px; padding: 8px 14px 8px 10px;
+  border-radius: 30px; background: var(--tint); color: var(--ink); text-decoration: none; transition: box-shadow .15s;
+}
+.study-book:hover { box-shadow: var(--shadow-sm); }
+.study-book .ring {
+  --p: 0; flex: none; position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--brand) calc(var(--p) * 1%), var(--soft2) 0);
+}
+.study-book .ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--tint); }
+.study-book .ring span { position: relative; font-family: var(--font-num); font-size: 12px; font-weight: 600; color: var(--brand); }
+.study-book .tx { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.4; }
+.study-book .tx small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.study-book svg { flex: none; width: 18px; height: 18px; color: var(--faint); }
+.items.words-memo { margin-top: 0; }
+.words-memo .tx { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.wm-w { font-family: var(--font-num); font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+.wm-k { color: var(--muted); font-size: 15px; }
+
+.ko-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 6px; }
+.kocard {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: 200px;
+  padding: 18px 16px 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: box-shadow .15s, border-color .15s;
+}
+.kocard::before { content: ''; position: absolute; top: 18px; right: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.kocard:hover { box-shadow: var(--shadow-sm); border-color: transparent; }
+.ko-no { font-family: var(--font-num); font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--faint); }
+.ko-word { font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; word-break: keep-all; }
+.ko-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ko-part { display: inline-flex; flex-direction: column; align-items: center; min-width: 36px; padding: 5px 8px 6px; border-radius: 12px; background: var(--soft); }
+.ko-part b { font-size: 18px; font-weight: 700; line-height: 1.15; }
+.ko-part small { margin-top: 2px; font-size: 11px; line-height: 1.25; color: var(--muted); white-space: nowrap; }
+.ko-plus { font-size: 13px; color: var(--faint); }
+.ko-back { display: none; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.55; color: var(--ink2); }
+.kocard.open .ko-back { display: flex; animation: item-in .25s ease-out; }
+.kocard.open .ko-hint { display: none; }
+.kocard.open { border-color: var(--line2); background: var(--soft); }
+.kocard.open .ko-part { background: var(--surface); }
+.ko-mean { font-size: 15px; font-weight: 500; color: var(--ink); }
+.ko-trap b { font-weight: 700; color: var(--mark-line); }
+.ko-ex { color: var(--muted); }
+.ko-en b { font-family: var(--font-num); font-weight: 600; color: var(--brand); }
+.ko-hint { margin-top: auto; font-size: 13px; color: var(--link); }
+@media (max-width: 600px) {
+  .ko-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 10px; scrollbar-width: none; }
+  .ko-row::-webkit-scrollbar { display: none; }
+  .kocard { flex: 0 0 74%; scroll-snap-align: start; }
+}
+
+/* ---------- 한국어 모드 (아침 읽기 글 해석) ---------- */
+.seg.sm { margin-top: 8px; }
+.seg.sm button { min-height: 32px; padding: 0 14px; font-size: 13px; }
+.art p.ko-p { margin-top: 8px; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 15px; line-height: 1.75; color: var(--ink2); }
+.art p.ko-t { margin-top: 6px; text-align: center; font-size: 15px; color: var(--muted); }
+#rd-articles.lang-en .ko-p, #rd-articles.lang-en .ko-t { display: none; }
+#rd-articles.lang-ko .has-ko { display: none; }
+#rd-articles.lang-ko .art p.ko-p { margin-top: 18px; padding-left: 0; border-left: 0; font-size: 17px; line-height: 1.8; color: var(--ink); }
+#rd-articles.lang-ko .art p.ko-t { margin-top: 6px; font-size: 24px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+
+/* ---------- 오늘의 문제 (문제집) ---------- */
+.bk-howto { margin-top: 4px; font-size: 14px; }
+.bk-list { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; }
+.bk-note { padding: 12px 16px; border-radius: 16px; background: var(--tint); font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.bk-item { display: flex; flex-direction: column; gap: 14px; padding: 20px 18px; border-radius: 22px; background: var(--soft); animation: view-in .25s ease-out; }
+.bk-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; }
+.bk-head > b { font-size: 18px; font-weight: 700; }
+.bk-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-chip { padding: 2px 10px; border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 13px; }
+.bk-tip { font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.bk-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.bk-wl { width: 100%; font-size: 12px; color: var(--muted); }
+.bk-w { padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink2); }
+.bk-w b { font-family: var(--font-num); font-weight: 600; color: var(--ink); }
+.bk-choices { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.bk-nums { display: flex; justify-content: center; gap: 8px; }
+.bk-nums button {
+  flex: 1 1 0; max-width: 60px; aspect-ratio: 1; padding: 0; border: 1px solid var(--line2); border-radius: 50%;
+  background: var(--surface); color: var(--ink); font-size: 22px; line-height: 1; display: grid; place-items: center;
+}
+.bk-nums button:hover:enabled { border-color: var(--brand); color: var(--brand); }
+.bk-nums button:disabled { cursor: default; color: var(--faint); border-color: var(--line); }
+.bk-nums button.right, .bk-nums button.right:disabled { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.bk-nums button.wrong, .bk-nums button.wrong:disabled { background: var(--danger-bg); border-color: var(--danger); color: var(--danger-ink); }
+.bk-item .idk { align-self: center; min-height: 36px; padding: 0 16px; border: 1px dashed var(--line2); border-radius: 18px; background: transparent; color: var(--muted); font-size: 14px; }
+.bk-item .idk.picked, .bk-item .idk.picked:disabled { border-style: solid; background: var(--surface); color: var(--ink); }
+.bk-fb:empty { display: none; }
+.bk-fb .fb { margin-top: 0; text-align: left; }
+.bk-reason { margin-top: 12px; }
+.bk-rq { margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { min-height: 36px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 18px; background: var(--surface); color: var(--ink2); font-size: 14px; }
+.chip-btn:hover { border-color: var(--brand); }
+.chip-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 500; }
+.bk-self { font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.bk-selfrow { display: flex; justify-content: center; gap: 8px; }
+.bk-bonus { display: flex; flex-direction: column; gap: 14px; }
+.bk-bonus .sec-h { margin: 24px 0 0; }
+.bk-sum { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 24px; text-align: center; font-size: 15px; }
+.bk-sum b { font-size: 17px; color: var(--ok); }
+@media (prefers-reduced-motion: reduce) { .bk-item, .kocard.open .ko-back { animation: none; } }
