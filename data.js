@@ -12,7 +12,7 @@ window.SITE = {
      사이트 발표 화면에서 공개하기·지우기를 눌러 바꾼 내용이 있으면 그게 먼저예요
      (드라이브 기록에 남고, 다음에 사이트를 올릴 때 build.mjs 가 따라요). */
   decks: [
-    { id: 'd-flu', title: '독감의 원인을 다시 찾다', date: '12.01', slides: 10, public: false, url: 'slides/flu.html' },
+    { id: 'd-flu', title: '독감의 원인을 다시 찾다', date: '12.02', slides: 11, public: false, url: 'slides/flu.html' },
     { id: 'd-apple', title: '사과 한 알', date: '11.19', slides: 10, public: false, url: 'slides/apple.html' }
   ],
 
