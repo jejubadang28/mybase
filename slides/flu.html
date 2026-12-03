@@ -72,6 +72,11 @@ body.laser{cursor:none}
       transition:opacity .4s var(--ease),transform .4s var(--ease)}
 .frag.on{opacity:1;transform:none}
 
+/* 누를 때마다 바뀌어 보이는 글 (연표) */
+.step{opacity:0;transform:translateY(12px);pointer-events:none;
+  transition:opacity .34s var(--ease),transform .34s var(--ease)}
+.step.on{opacity:1;transform:none;pointer-events:auto}
+
 /* ---- 3D 바이러스 모형 ---- */
 /* 구는 카메라 쪽으로 고정(마주보기)하고 돌기만 돌아요.
    납작한 원은 옆으로 돌면 선이 되어 버리니, 회전을 그대로 되돌려 줍니다. */
@@ -219,7 +224,7 @@ body.study #bar,body.study #bar2{position:absolute}
 #lightbox.on{display:flex}
 
 /* ---- 전체 보기 ---- */
-#ovw{position:fixed;inset:0;background:rgba(24,22,18,.985);z-index:75;display:none;
+#ovw{position:fixed;inset:0;background:#1C1A16;z-index:75;display:none;
   overflow-y:auto;padding:46px}
 #ovw.on{display:block}
 #ovg{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
@@ -358,24 +363,32 @@ body.study #stage{touch-action:auto}
     그때까지 큰 병의 범인은<br><span class="hi">모두 세균</span>이었습니다
   </h2>
 
-  <div class="at enter d2" style="left:120px;top:432px">
-    <div class="odo big" style="color:var(--bact)" data-from="1876" data-to="1918"></div>
-  </div>
-  <div class="at s enter d3" style="left:120px;top:614px;width:860px">
-    탄저균이 밝혀진 해부터 대유행까지 42년.<br>해마다 새로운 병의 범인이 세균으로 밝혀지던 시대였습니다.
+  <div class="at enter d2" style="left:120px;top:424px">
+    <div class="odo big" style="color:var(--bact)" data-base="1700" data-steps="1876,1882,1883,1918"></div>
   </div>
 
-  <div class="frag" data-f="1" style="position:absolute;left:120px;top:790px">
-    <div class="s sm" style="color:var(--bact);font-weight:700">1876 탄저균</div>
+  <div class="at step on" data-f="0" style="left:120px;top:618px;width:880px">
+    <div class="s" style="font-size:36px;line-height:1.5">세균이 병을 일으킨다는 것조차<br>아직 아무도 몰랐습니다</div>
   </div>
-  <div class="frag" data-f="2" style="position:absolute;left:400px;top:790px">
-    <div class="s sm" style="color:var(--bact);font-weight:700">1882 결핵균</div>
+  <div class="at step" data-f="1" style="left:120px;top:604px;width:880px">
+    <div class="t sm" style="color:var(--bact);font-size:54px">탄저균</div>
+    <div class="s" style="margin-top:16px">병의 원인이 세균이라는 것을 처음으로 증명했습니다.</div>
   </div>
-  <div class="frag" data-f="3" style="position:absolute;left:680px;top:790px">
-    <div class="s sm" style="color:var(--bact);font-weight:700">1883 콜레라균</div>
+  <div class="at step" data-f="2" style="left:120px;top:604px;width:880px">
+    <div class="t sm" style="color:var(--bact);font-size:54px">결핵균</div>
+    <div class="s" style="margin-top:16px">그 무렵 유럽에서 가장 많은 사람이 죽던 병이었습니다.</div>
   </div>
-  <div class="at cap frag" data-f="3" style="left:120px;top:870px;width:860px">
-    세균을 찾으면 병의 원인을 찾은 것이다. 이것이 당시의 상식이었습니다.
+  <div class="at step" data-f="3" style="left:120px;top:604px;width:880px">
+    <div class="t sm" style="color:var(--bact);font-size:54px">콜레라균</div>
+    <div class="s" style="margin-top:16px">물을 타고 퍼지던 전염병의 범인도 세균이었습니다.</div>
+  </div>
+  <div class="at step" data-f="4" style="left:120px;top:604px;width:880px">
+    <div class="t sm" style="color:var(--flag);font-size:54px">독감 대유행</div>
+    <div class="s" style="margin-top:16px">그래서 독감의 범인도 당연히 세균일 거라고 생각했습니다.</div>
+  </div>
+
+  <div class="at cap enter d4" style="left:120px;top:900px;width:880px">
+    42년 동안 큰 병의 범인은 차례로 세균으로 밝혀졌습니다.
   </div>
 </section>
 
@@ -667,12 +680,14 @@ const NOTES=[
    ["k","▶ 셋째, 세균이 나왔으니 세균이 원인이라는 말에 어떻게 답할까."]],
   tip:"질문 세 개를 한 번에 띄우지 말고 하나씩 넘기면서 읽어 주세요."},
 
- {t:"0:40 ~ 1:10",l:[
-   ["","1918년, 전 세계에서 수천만 명이 독감으로 숨졌습니다. 사진은 그때 미군 임시 병원입니다."],
-   ["k","의사들은 세균을 의심한 게 아니라, 세균 말고 다른 답을 떠올릴 이유가 없었습니다."],
-   ["","숫자를 보시면 1876년부터 1918년까지 42년입니다."],
-   ["","▶ 탄저균 ▶ 결핵균 ▶ 콜레라균. 큰 병의 범인이 해마다 세균으로 밝혀지던 시대였습니다."]],
-  tip:"연도 숫자가 1876에서 1918로 굴러갑니다. 다시 보려면 R 키."},
+ {t:"0:40 ~ 1:15",l:[
+   ["","사진은 1918년 미군 임시 병원입니다. 전 세계에서 수천만 명이 독감으로 숨졌습니다."],
+   ["","1700년대까지는 세균이 병을 일으킨다는 것조차 아무도 몰랐습니다."],
+   ["","▶ 1876년 탄저균. 병의 원인이 세균이라는 것을 처음으로 증명했습니다."],
+   ["","▶ 1882년 결핵균. 그 무렵 유럽에서 가장 많은 사람이 죽던 병입니다."],
+   ["","▶ 1883년 콜레라균. 물을 타고 퍼지던 전염병의 범인도 세균이었습니다."],
+   ["k","▶ 그리고 1918년, 독감 대유행. 그래서 의사들은 독감의 범인도 당연히 세균일 거라고 생각했습니다."]],
+  tip:"한 번 누를 때마다 연도가 다음 해로 굴러갑니다. 숫자가 멈춘 뒤에 말하세요. 처음부터 다시 보려면 R 키."},
 
  {t:"1:10 ~ 1:35",l:[
    ["","게다가 독감 환자에게서도 실제로 세균이 나왔습니다."],
@@ -771,17 +786,24 @@ function odoFrom(el){
   return f.length===to.length?f:'0'.repeat(to.length);
 }
 function buildOdo(el){
-  el.innerHTML=String(+el.dataset.to).split('').map(()=>`<span class="w">${STRIP}</span>`).join('');
-  rollOdo(el,false);
+  const seed=el.dataset.steps?(el.dataset.base||el.dataset.steps.split(',')[0]):String(+el.dataset.to);
+  el.innerHTML=seed.split('').map(()=>`<span class="w">${STRIP}</span>`).join('');
+  if(el.dataset.steps) showOdo(el,seed); else rollOdo(el,false);
 }
 /* 창(.w)이 글자 칸(1em)보다 작아서, 숫자를 0.07em 올려 창 가운데 맞춰요.
    이러면 위아래 숫자의 자투리가 창에 걸리지 않아요. */
 const ODO_OFF=0.07;
-function rollOdo(el,on){
-  const digits=(on?String(+el.dataset.to):odoFrom(el)).split('');
+function showOdo(el,val){
+  const d=String(val).split('');
   [...el.querySelectorAll('i')].forEach((i,k)=>{
-    i.style.transform=`translate3d(0,-${(+digits[k]+ODO_OFF).toFixed(3)}em,0)`;
+    i.style.transform=`translate3d(0,-${((+d[k]||0)+ODO_OFF).toFixed(3)}em,0)`;
   });
+}
+function rollOdo(el,on){ showOdo(el, on?String(+el.dataset.to):odoFrom(el)); }
+/* data-steps 가 있으면 누를 때마다 다음 연도로 넘어가요 */
+function stepVal(el,st){
+  const ys=el.dataset.steps.split(',');
+  return st>0 ? ys[Math.min(st,ys.length)-1] : (el.dataset.base||ys[0]);
 }
 document.querySelectorAll('.odo').forEach(buildOdo);
 
@@ -889,10 +911,14 @@ addEventListener('orientationchange',()=>setTimeout(()=>{ study?fitStudy():fit()
 fit();
 const pad=n=>String(n).padStart(2,'0');
 
-function fragMax(sl){ const v=[...sl.querySelectorAll('.frag')].map(e=>+e.dataset.f||0);
+function fragMax(sl){ const v=[...sl.querySelectorAll('.frag,.step')].map(e=>+e.dataset.f||0);
   return v.length?Math.max(...v):0; }
-function applyFrag(sl,st){ sl.querySelectorAll('.frag').forEach(e=>
-  e.classList.toggle('on',(+e.dataset.f||0)<=st)); }
+function applyFrag(sl,st){
+  sl.querySelectorAll('.frag').forEach(e=> e.classList.toggle('on',(+e.dataset.f||0)<=st));
+  /* .step 은 쌓이지 않고 그 단계 하나만 보여요 */
+  sl.querySelectorAll('.step').forEach(e=> e.classList.toggle('on',(+e.dataset.f||0)===st));
+  sl.querySelectorAll('.odo[data-steps]').forEach(o=> showOdo(o,stepVal(o,st)));
+}
 
 function renderNotes(){
   const n=NOTES[cur]; if(!n) return;
@@ -911,12 +937,13 @@ function hud(){
 function onEnter(i){
   const sl=slides[i];
   if(fraf&&sl.id!=='s-filter'){ cancelAnimationFrame(fraf); fraf=null; }
-  sl.querySelectorAll('.odo').forEach(o=>rollOdo(o,false));
+  sl.querySelectorAll('.odo:not([data-steps])').forEach(o=>rollOdo(o,false));
+  sl.querySelectorAll('.odo[data-steps]').forEach(o=>showOdo(o,stepVal(o,fstep)));
   sl.querySelectorAll('.bfill').forEach(f=>f.style.width='0');
   sl.querySelectorAll('.szbar').forEach(b=>b.style.width='0');
   if(sl.id==='s-filter'){ playFilter(); return; }
   requestAnimationFrame(()=>setTimeout(()=>{
-    sl.querySelectorAll('.odo').forEach(o=>rollOdo(o,true));
+    sl.querySelectorAll('.odo:not([data-steps])').forEach(o=>rollOdo(o,true));
     sl.querySelectorAll('.bfill').forEach(f=>f.style.width=f.dataset.v+'%');
     sl.querySelectorAll('.szbar').forEach(b=>b.style.width=b.dataset.w+'px');
   },240));
@@ -996,7 +1023,9 @@ function freeze(sh){
   sh.querySelectorAll('.enter,.frag').forEach(e=>{ e.style.opacity='1'; e.style.transform='none'; });
   sh.querySelectorAll('.bfill').forEach(f=>{ f.style.transition='none'; f.style.width=f.dataset.v+'%'; });
   sh.querySelectorAll('.szbar').forEach(b=>{ b.style.transition='none'; b.style.width=b.dataset.w+'px'; });
-  sh.querySelectorAll('.odo').forEach(o=>{ o.textContent=String(+o.dataset.to); });
+  sh.querySelectorAll('.odo').forEach(o=>{
+    o.textContent=o.dataset.steps?o.dataset.steps.split(',').pop():String(+o.dataset.to); });
+  sh.querySelectorAll('.step').forEach(e=>{ e.style.opacity=(+e.dataset.f||0)===4?'1':'0'; });
   sh.querySelectorAll('.v3d').forEach(v=>{ v.style.animation='none'; });
 }
 function buildOvw(){
