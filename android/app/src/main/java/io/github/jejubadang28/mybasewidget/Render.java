@@ -177,7 +177,13 @@ final class Render {
             v.setViewVisibility(R.id.memo, View.GONE);
         } else {
             v.setViewVisibility(R.id.memo, View.VISIBLE);
-            v.setTextViewText(R.id.memo, "메모 " + todos.length() + "개 · " + todos.optString(0));
+            v.setTextViewText(R.id.memo_h, "메모 " + todos.length() + "개");
+            StringBuilder list = new StringBuilder();
+            for (int i = 0; i < Math.min(8, todos.length()); i++) {
+                if (list.length() > 0) list.append('\n');
+                list.append("• ").append(todos.optString(i));
+            }
+            v.setTextViewText(R.id.memo_text, list.toString());
         }
 
         // 아래 줄: 상태
