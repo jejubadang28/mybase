@@ -95,6 +95,12 @@
       drive(action, payload).catch(function () {});
     });
   }
+  /* 모아 둔 기록 저장을 기다리지 않고 바로 보내고, 드라이브의 답을 돌려줘요. */
+  function saveNow() {
+    if (!driveOn) return Promise.resolve(null);
+    delete pending.store;
+    return drive('save', { data: store });
+  }
   var reloaders = [];
   function onStoreReload(fn) { reloaders.push(fn); }
   function writeLocal() {
@@ -573,6 +579,7 @@
     var mine = !!(shItem.drive || shItem.site);
     /* 사이트에 들어 있는 발표는 바꾼 내용이 다음에 사이트를 올릴 때 들어가요. */
     var waiting = !!shItem.site && shItem.public !== shItem.built;
+    var soon = waiting && !!shItem.rebuilding;   // 사이트를 다시 올리는 중
     sw.checked = pub; sw.disabled = !mine;
     var del = document.getElementById('sh-delete'); if (del) del.hidden = !mine;
     var inbox = !!shItem.inbox;
@@ -582,10 +589,12 @@
     document.getElementById('sh-title').textContent = inbox ? '받은 파일' : '공유하기';
     st.className = 'sh-state ' + (pub ? 'public' : 'private');
     st.textContent = (inbox ? '보낸 사람: ' + (shItem.from || '이름 없음') + (shItem.note ? '\n남긴 말: ' + shItem.note : '') + '\n' : '')
-      + (waiting
+      + (soon
+        ? (pub ? '공개로 바꿨어요. 사이트를 다시 올리는 중이라 2분쯤 뒤부터 링크가 열려요.' : '나만 보기로 바꿨어요. 사이트를 다시 올리는 중이라 2분쯤 뒤에 공개 자료실에서 내려가요.')
+        : waiting
         ? (pub ? '공개로 바꿨어요. 사이트를 다시 올리면 링크가 열려요.' : '나만 보기로 바꿨어요. 사이트를 다시 올리면 공개 자료실에서 내려가요.')
         : (pub ? '공개 자료실에 보여요. 링크가 있으면 누구나 로그인 없이 볼 수 있어요.' : '나만 볼 수 있어요.'));
-    var linkOn = pub && !waiting;
+    var linkOn = pub && (!waiting || soon);
     link.value = linkOn ? shareUrl(shItem.id) : (waiting ? '사이트를 다시 올리면 링크가 생겨요' : '공개로 바꾸면 링크가 생겨요');
     link.disabled = !linkOn; copy.disabled = !linkOn;
   }
@@ -604,9 +613,27 @@
       var sw = this, want = sw.checked, item = shItem;
       if (item.site) {
         markSiteDeck(item, { public: want });
+        item.rebuilding = false;
         if (shItem === item) syncShare();
         renderDecks(); updateCounts();
-        toast(want ? '공개로 바꿨어요. 사이트를 다시 올리면 링크가 열려요' : '나만 보기로 바꿨어요. 사이트를 다시 올리면 내려가요', 4500);
+        var said = want ? '공개로 바꿨어요' : '나만 보기로 바꿨어요';
+        var later = want ? '링크가 열려요' : '공개 자료실에서 내려가요';
+        if (!driveOn) { toast(said + '. 사이트를 다시 올리면 ' + later, 4500); return; }
+        /* 드라이브에 바로 저장하면 드라이브가 사이트를 다시 올려요 (GITHUB_TOKEN 이 있을 때) */
+        saveNow().then(function (j) {
+          var r = j && j.rebuild;
+          if (r === 'started' || (r === 'same' && item.public !== item.built)) {
+            item.rebuilding = true;
+            if (shItem === item) syncShare();
+            toast(said + '. 사이트를 다시 올리고 있어요. 2분쯤 뒤에 ' + later, 5000);
+          } else if (r && r !== 'off' && r !== 'same') {
+            toast(said + '. 사이트를 저절로 다시 올리지 못했어요: ' + r, 6000);
+          } else {
+            toast(said + '. 사이트를 다시 올리면 ' + later, 4500);
+          }
+        }).catch(function (e) {
+          toast(said + '. 드라이브에 저장하지 못했어요: ' + e.message, 5000);
+        });
         return;
       }
       if (!item.drive) { sw.checked = !!item.public; return; }

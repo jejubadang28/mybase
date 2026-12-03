@@ -11,7 +11,13 @@
 //
 // KEY 는 GitHub 의 DRIVE_KEY 와 똑같아야 해요. 이 파일을 GitHub 에 올릴 때는 KEY 를 비워 두세요.
 // 코드를 고치면 "배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포" 를 해야 사이트에 반영돼요.
+//
+// 앱에서 발표를 공개·나만 보기로 바꾸거나 지우면 사이트를 저절로 다시 올려요.
+// 그러려면 프로젝트 설정 → 스크립트 속성에 GITHUB_TOKEN (Actions 읽기·쓰기 권한만 준 GitHub 열쇠)을 넣어요.
+// 열쇠는 이 코드에 적지 말고 스크립트 속성에만 두세요. 없으면 예전처럼 다음에 사이트를 올릴 때 반영돼요.
 const KEY = '';
+const REPO = 'jejubadang28/mybase';
+const WORKFLOW = 'deploy.yml';
 const ROOT_NAME = 'MY BASE';
 const MAX_BYTES = 35 * 1024 * 1024;
 const MARKS = 'MY BASE 읽기 기록';
@@ -118,14 +124,56 @@ function route_(p) {
       const text = f ? f.getBlob().getDataAsString('UTF-8') : '';
       return { ok: true, data: text ? JSON.parse(text) : null };
     }
-    case 'save':
-      return withLock_(function () {
-        writeText_(folder_('기록'), 'data.json', JSON.stringify(p.data || {}));
-        return { ok: true };
+    case 'save': {
+      const data = p.data || {};
+      withLock_(function () {
+        writeText_(folder_('기록'), 'data.json', JSON.stringify(data));
       });
+      return { ok: true, rebuild: siteDecksChanged_(data.siteDecks) };
+    }
     default:
       return { ok: false, error: '모르는 요청이에요' };
   }
+}
+
+// 앱에서 바꾼 발표 공개·지우기 기록(siteDecks)이 지난번과 다르면 사이트를 다시 올려요.
+// 돌려주는 값: 'same'(바뀐 것 없음) / 'off'(GITHUB_TOKEN 없음) / 'started'(다시 올리기 시작) / 그 밖은 실패 이유
+function siteDecksChanged_(decks) {
+  const sig = JSON.stringify(decks && typeof decks === 'object' ? decks : {});
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('siteDecksSig') === sig) return 'same';
+  const r = rebuild_();
+  if (r === 'started') props.setProperty('siteDecksSig', sig);
+  return r;
+}
+
+// GitHub 의 '사이트 올리기'(deploy.yml)를 실행해요.
+function rebuild_() {
+  const token = String(PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || '').trim();
+  if (!token) return 'off';
+  let res;
+  try {
+    res = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO + '/actions/workflows/' + WORKFLOW + '/dispatches', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      payload: JSON.stringify({ ref: 'main' }),
+      muteHttpExceptions: true
+    });
+  } catch (e) {
+    return 'GitHub에 연결하지 못했어요';
+  }
+  const code = res.getResponseCode();
+  if (code === 204 || code === 200) return 'started';
+  if (code === 401) return 'GitHub 열쇠가 맞지 않거나 기한이 지났어요';
+  if (code === 403 || code === 404) return 'GitHub 열쇠에 mybase 저장소의 Actions 쓰기 권한이 없어요';
+  return 'GitHub 답 ' + code;
+}
+
+// GITHUB_TOKEN 을 넣은 뒤 함수 칸에서 testRebuild 를 고르고 ▶ 실행해 보세요.
+// 처음이면 '외부 서비스에 연결' 권한을 물어요. 실행 로그에 started 가 나오면 성공이에요 (사이트가 한 번 다시 올라가요).
+function testRebuild() {
+  Logger.log('사이트 다시 올리기: ' + rebuild_());
 }
 
 function json_(o) {

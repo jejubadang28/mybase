@@ -2,7 +2,7 @@
    - 인터넷이 끊겨도 마지막으로 본 화면을 열 수 있게 기본 파일을 저장해 둬요.
    - 알림을 누르면 사이트를 열어 줘요.
    사이트를 크게 고치면 아래 버전 숫자를 하나 올려 주세요. */
-var CACHE = 'mybase-v27';
+var CACHE = 'mybase-v28';
 var PIN_CACHE = 'mybase-pins';   // 알림창에 띄운 메모 목록 (버전이 바뀌어도 지우지 않아요)
 var CORE = [
   './', './index.html', './app.html', './share.html',
@@ -23,11 +23,13 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-/* 먼저 인터넷에서 가져오고, 안 되면 저장해 둔 파일을 보여 줘요. */
+/* 먼저 인터넷에서 가져오고, 안 되면 저장해 둔 파일을 보여 줘요.
+   GitHub Pages 는 파일을 10분 동안 브라우저에 맡겨 두라고 해서, 공개로 바꾼 발표가 늦게 보였어요.
+   그래서 매번 바뀐 게 있는지 물어봐요(no-cache). 안 바뀌었으면 짧은 답만 와서 빨라요. */
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request).then(function (res) {
+    fetch(e.request, { cache: 'no-cache' }).then(function (res) {
       if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
       return res;
     }).catch(function () { return caches.match(e.request); })
