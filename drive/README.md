@@ -23,3 +23,19 @@
    아침 작업이 이 폴더만 읽어서 단어장에 반영해요. 메모·할 일·일정이 든 `기록` 폴더는 공유하지 않아요.
 
 코드를 고친 뒤에는 **배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포** 를 해야 바뀌어요. URL 은 그대로예요.
+
+## 발표 공개하면 사이트 저절로 다시 올리기 (GITHUB_TOKEN)
+
+사이트 안에 든 발표(slides 폴더)는 공개하기·지우기를 눌러도 사이트를 다시 올려야 바뀌어요.
+GitHub 열쇠를 넣어 두면 드라이브 코드가 그때마다 '사이트 올리기'를 실행해서 2분쯤 뒤에 반영돼요.
+
+1. GitHub → 프로필 사진 → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
+   - Repository access: **Only select repositories → mybase**
+   - Permissions → Repository permissions → **Actions: Read and write** (다른 권한은 주지 않아요)
+   - 기한은 길게(예: 1년). 만든 열쇠는 한 번만 보이니 바로 복사해요.
+2. Apps Script → **프로젝트 설정(톱니) → 스크립트 속성 → 스크립트 속성 추가**: 이름 `GITHUB_TOKEN`, 값은 1번 열쇠.
+   열쇠는 코드에 적지 않아요. GitHub 저장소에도, 남에게도 보여 주지 않아요.
+3. 함수 칸에서 `testRebuild` 를 고르고 **실행**. 권한을 물으면 허용하고, 실행 로그에 `started` 가 나오면 성공이에요.
+4. **배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포** (새 배포가 아니에요).
+
+열쇠 기한이 지나면 앱이 "사이트를 저절로 다시 올리지 못했어요"라고 알려 줘요. 1~2번을 다시 하면 돼요.
