@@ -84,8 +84,8 @@ final class Data {
         for (int hop = 0; hop < 6; hop++) {
             HttpURLConnection con = (HttpURLConnection) new URL(target).openConnection();
             con.setInstanceFollowRedirects(false);
-            con.setConnectTimeout(20000);
-            con.setReadTimeout(40000);
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(25000);
             con.setRequestMethod(method);
             if ("POST".equals(method)) {
                 con.setDoOutput(true);
@@ -175,8 +175,8 @@ final class Data {
         return s;
     }
 
-    /** 드라이브에서 새로 받아요. 실패해도 예전에 받은 것은 그대로 둬요. */
-    static void refresh(Context c) {
+    /** 드라이브에서 새로 받아요. 실패해도 예전에 받은 것은 그대로 둬요. 한 번에 하나씩만 해요. */
+    static synchronized void refresh(Context c) {
         SharedPreferences p = prefs(c);
         String url = p.getString("url", null), key = p.getString("key", null);
         if (url == null || key == null) {

@@ -3,6 +3,7 @@ package io.github.jejubadang28.mybasewidget;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -21,6 +22,7 @@ import java.util.Locale;
 
 /** 위젯 앱 첫 화면: 연결 상태, 위젯 놓기, 새로 고치기. 사이트의 '위젯 연결' 버튼도 여기로 와요. */
 public class MainActivity extends Activity {
+    static final String APK = "https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk";
     private TextView status;
 
     private int dp(int v) {
@@ -64,16 +66,23 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (!Data.connected(MainActivity.this)) { toast("먼저 MY BASE에서 위젯 연결을 눌러 주세요"); return; }
-                Data.prefs(MainActivity.this).edit().putBoolean("busy", true).apply();
-                Render.updateAll(MainActivity.this);
-                RefreshJob.runNow(MainActivity.this);
-                toast("새로 고치는 중이에요");
+                refreshNow();
             }
         }));
         box.addView(button("MY BASE 열기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 try { startActivity(Render.siteIntent(MainActivity.this, "")); } catch (RuntimeException e) { toast("MY BASE를 열지 못했어요"); }
+            }
+        }));
+        box.addView(button("위젯 앱 새 버전 받기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK)));
+                } catch (RuntimeException e) {
+                    toast("브라우저를 열지 못했어요");
+                }
             }
         }));
 
@@ -92,6 +101,7 @@ public class MainActivity extends Activity {
         box.addView(help);
 
         ScrollView sv = new ScrollView(this);
+        sv.setFitsSystemWindows(true);   // 안드로이드 15: 위·아래 막대에 글이 가리지 않게
         sv.addView(box);
         setContentView(sv);
 
@@ -119,27 +129,58 @@ public class MainActivity extends Activity {
             toast("연결 정보가 올바르지 않아요");
             return;
         }
-        Data.prefs(this).edit().putString("url", u).putString("key", k).remove("err").putBoolean("busy", true).apply();
+        // 바로 디스크에 써요(commit). 예전에는 저장되기 전에 앱이 멈춰서 연결이 사라졌어요.
+        Data.prefs(this).edit().putString("url", u).putString("key", k).remove("err").commit();
         RefreshJob.schedulePeriodic(this);
-        RefreshJob.runNow(this);
-        Render.updateAll(this);
         toast("MY BASE와 연결했어요");
+        refreshNow();
+    }
+
+    /** 지금 바로 드라이브에서 받아 위젯과 이 화면을 고쳐요. */
+    private void refreshNow() {
+        final Context app = getApplicationContext();
+        Data.prefs(app).edit().putBoolean("busy", true).remove("err").apply();
+        Render.updateAll(app);
         showStatus();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Data.refresh(app);
+                Render.updateAll(app);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        showStatus();
+                        String err = Data.prefs(app).getString("err", null);
+                        toast(err == null ? "새로 고쳤어요" : err);
+                    }
+                });
+            }
+        }).start();
     }
 
     private void showStatus() {
         if (status == null) return;
         SharedPreferences p = Data.prefs(this);
         if (!Data.connected(this)) {
-            status.setText("아직 연결 안 됨\nMY BASE 앱 → 나 → 위젯 연결을 눌러 주세요.");
+            status.setText("아직 연결 안 됨\nMY BASE 앱 → 나 → 위젯 연결을 눌러 주세요.\n앱 버전 " + version());
             return;
         }
         long at = p.getLong("at", 0);
         String err = p.getString("err", null);
-        String line = "연결됨 ✓";
+        String line = p.getBoolean("busy", false) ? "연결됨 ✓ · 새로 고치는 중…" : "연결됨 ✓";
         if (at > 0) line += "\n마지막 새로 고침: " + new SimpleDateFormat("M월 d일 HH:mm", Locale.KOREAN).format(new Date(at));
         if (err != null) line += "\n" + err;
+        line += "\n앱 버전 " + version();
         status.setText(line);
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
     }
 
     private void pinWidget() {

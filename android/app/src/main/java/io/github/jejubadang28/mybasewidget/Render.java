@@ -195,8 +195,14 @@ final class Render {
         v.setOnClickPendingIntent(R.id.row_words, open(c, homeDate == null ? "#reading" : "#read-" + homeDate, 3));
         v.setOnClickPendingIntent(R.id.row_ko, broadcast(c, WidgetProvider.ACTION_NEXT_KO, 4));
         v.setOnClickPendingIntent(R.id.memo, open(c, "", 5));
-        v.setOnClickPendingIntent(R.id.refresh, broadcast(c, WidgetProvider.ACTION_REFRESH, 6));
-        v.setOnClickPendingIntent(R.id.status, broadcast(c, WidgetProvider.ACTION_REFRESH, 7));
+        if (Data.connected(c)) {
+            v.setOnClickPendingIntent(R.id.refresh, broadcast(c, WidgetProvider.ACTION_REFRESH, 6));
+            v.setOnClickPendingIntent(R.id.status, broadcast(c, WidgetProvider.ACTION_REFRESH, 7));
+        } else {
+            // 아직 연결 전이면 ↻ 와 아래 줄을 누를 때 위젯 앱을 열어 연결 방법을 보여 줘요
+            v.setOnClickPendingIntent(R.id.refresh, openApp(c, 8));
+            v.setOnClickPendingIntent(R.id.status, openApp(c, 9));
+        }
         return v;
     }
 
@@ -223,6 +229,11 @@ final class Render {
     private static PendingIntent open(Context c, String hash, int req) {
         return PendingIntent.getActivity(c, req, siteIntent(c, hash),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent openApp(Context c, int req) {
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static PendingIntent broadcast(Context c, String action, int req) {
