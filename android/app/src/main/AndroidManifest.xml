@@ -50,6 +50,21 @@
                 android:resource="@xml/widget_info" />
         </receiver>
 
+        <!-- 위젯 목록의 칸을 누르면 거쳐 가는 보이지 않는 화면 -->
+        <activity
+            android:name=".ClickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- 위젯 목록(밀어서 보는 칸들)을 채우는 곳 -->
+        <service
+            android:name=".WidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <service
             android:name=".RefreshJob"
             android:exported="true"

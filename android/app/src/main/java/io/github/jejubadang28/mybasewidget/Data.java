@@ -27,7 +27,10 @@ import java.util.Locale;
  */
 final class Data {
     static final String PREFS = "mybase";
-    static final String SITE = "https://jejubadang28.github.io/mybase/index.html";
+    static final String BASE = "https://jejubadang28.github.io/mybase/";
+    static final String SITE = BASE + "index.html";
+    /** 저장 모양이 바뀌면 숫자를 올려요. 예전 모양의 읽기 자료는 지우고 다시 받아요. */
+    static final int SHAPE = 2;
 
     private Data() {}
 
@@ -139,7 +142,40 @@ final class Data {
             }
         }
         o.put("words", fresh.length() > 0 ? fresh : any);
+        // 공부 현황용 문제 수
+        int nKey = 0;
+        JSONArray arts = d.optJSONArray("articles");
+        if (arts != null) for (int i = 0; i < arts.length(); i++) {
+            JSONObject a = arts.optJSONObject(i);
+            if (a != null && a.optJSONObject("keyQ") != null) nKey++;
+        }
+        o.put("nKey", nKey);
+        o.put("nQuiz", len(d.optJSONArray("quiz")));
+        o.put("nRecall", len(d.optJSONArray("recall")));
+        JSONObject rq = d.optJSONObject("rootQuiz");
+        o.put("nRoot", rq == null ? 0 : len(rq.optJSONArray("en")));
+        JSONObject test = d.optJSONObject("test");
+        o.put("nTest", test == null ? 0 : len(test.optJSONArray("items")));
         return o;
+    }
+
+    private static int len(JSONArray a) {
+        return a == null ? 0 : a.length();
+    }
+
+    /** {문항: {status}} 에서 [푼 수, 맞힌 수] */
+    private static int[] count(JSONObject o) {
+        int[] r = {0, 0};
+        if (o == null) return r;
+        Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            JSONObject x = o.optJSONObject(it.next());
+            String st = x == null ? "" : x.optString("status", "");
+            if (st.isEmpty()) continue;
+            r[0]++;
+            if ("correct".equals(st)) r[1]++;
+        }
+        return r;
     }
 
     /** 사이트 저장 자료에서 남은 메모, 문제집 기록, 본 단어만 남겨요. */
@@ -172,7 +208,51 @@ final class Data {
         s.put("book", book);
         JSONObject seen = data.optJSONObject("wordsSeen");
         if (seen != null) s.put("wordsSeen", seen);
+
+        // 날짜별 푼 기록 요약 (최근 10일)
+        JSONObject sum = new JSONObject();
+        if (marks != null) {
+            java.util.List<String> ds = new java.util.ArrayList<>();
+            Iterator<String> it = marks.keys();
+            while (it.hasNext()) ds.add(it.next());
+            java.util.Collections.sort(ds, java.util.Collections.reverseOrder());
+            for (int i = 0; i < Math.min(10, ds.size()); i++) {
+                JSONObject m = marks.optJSONObject(ds.get(i));
+                if (m == null) continue;
+                int[] q = count(m.optJSONObject("quiz")), k = count(m.optJSONObject("keyq")), r = count(m.optJSONObject("recall"));
+                JSONObject x = new JSONObject().put("q", q[0]).put("qc", q[1]).put("k", k[0]).put("r", r[0]).put("rc", r[1])
+                        .put("done", m.optLong("doneAt") > 0);
+                JSONObject roots = m.optJSONObject("roots");
+                x.put("ro", roots == null ? 0 : count(roots.optJSONObject("en"))[0]);
+                JSONObject test = m.optJSONObject("test");
+                JSONObject ts = test == null ? null : test.optJSONObject("summary");
+                if (ts != null) x.put("t", ts);
+                else if (test != null) {
+                    int[] ti = count(test.optJSONObject("items"));
+                    x.put("t", new JSONObject().put("done", ti[0]).put("c", ti[1]).put("pct", 0));
+                }
+                sum.put(ds.get(i), x);
+            }
+        }
+        s.put("marks", sum);
+
+        // 일정 (캘린더)
+        JSONArray evs = data.optJSONArray("events");
+        s.put("events", evs == null ? new JSONArray() : evs);
         return s;
+    }
+
+    /** 사이트의 공개 파일(위젯용 기본 시간표)을 받아요. */
+    static String get(String url) throws IOException {
+        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+        con.setConnectTimeout(15000);
+        con.setReadTimeout(20000);
+        con.setUseCaches(false);
+        int code = con.getResponseCode();
+        String text = read(code >= 400 ? con.getErrorStream() : con.getInputStream());
+        con.disconnect();
+        if (code >= 400) throw new IOException("HTTP " + code);
+        return text;
     }
 
     /** 드라이브에서 새로 받아요. 실패해도 예전에 받은 것은 그대로 둬요. 한 번에 하나씩만 해요. */
@@ -182,6 +262,14 @@ final class Data {
         if (url == null || key == null) {
             p.edit().putBoolean("busy", false).apply();
             return;
+        }
+        if (p.getInt("shape", 0) < SHAPE) p.edit().remove("days").putInt("shape", SHAPE).commit();
+        // 기본 시간표 (실패해도 나머지는 받아요)
+        try {
+            String tt = get(BASE + "widget.json?t=" + System.currentTimeMillis() / 3600000L);
+            JSONObject j = new JSONObject(tt);
+            if (j.optJSONObject("timetable") != null) p.edit().putString("tt", j.toString()).apply();
+        } catch (Exception ignored) {
         }
         try {
             JSONObject load = call(url, new JSONObject().put("action", "load").put("key", key));
@@ -210,8 +298,20 @@ final class Data {
                     else if (!d.optBoolean("same")) next.put(date, slimDay(d));
                 }
             }
-            p.edit()
-                    .putString("days", next.toString())
+            SharedPreferences.Editor ed = p.edit();
+            if (rd.has("streak")) ed.putInt("streak", rd.optInt("streak"));
+            JSONArray wb = rd.optJSONArray("wordbook");
+            if (wb != null) {
+                JSONObject st = new JSONObject();
+                for (int i = 0; i < wb.length(); i++) {
+                    JSONObject w = wb.optJSONObject(i);
+                    if (w == null) continue;
+                    String k = w.optString("status", "learning");
+                    st.put(k, st.optInt(k) + 1);
+                }
+                ed.putString("wb", st.toString());
+            }
+            ed.putString("days", next.toString())
                     .putString("store", slimStore(data).toString())
                     .putLong("at", System.currentTimeMillis())
                     .putInt("koIdx", p.getInt("koIdx", 0) + 1)

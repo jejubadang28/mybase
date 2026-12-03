@@ -125,6 +125,8 @@ const pub = {
   events: [], periods: [], timetable: {}, links: [],
 };
 writeFileSync('dist/public.js', `/* 공개로 표시한 자료만 들어 있어요. build.mjs 가 만들어요. */\nwindow.SITE = ${JSON.stringify(pub, null, 2)};\n`);
+// 위젯 앱이 읽는 기본 시간표 (data.js 에 이미 공개된 교시·과목만, 학교·반·선생님은 없어요)
+writeFileSync('dist/widget.json', JSON.stringify({ periods: S.periods || [], timetable: S.timetable || {} }));
 writeFileSync('dist/share.html', swap(read('share.html'), '<script src="data.js"></script>', `${drivePublic}<script src="public.js"></script>`, 'share.html 자료'));
 writeFileSync('dist/send.html', swap(read('send.html'), '<!-- DRIVE -->', drivePublic, 'send.html 드라이브 주소'));
 console.log(`공개 자료실: 파일 ${pub.files.length}개, 발표 ${pub.decks.length}개`);
