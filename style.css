@@ -910,3 +910,59 @@ body[data-swipe="right"] .view:not([hidden]) { animation: swipe-from-left .22s e
 .bk-sum { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 24px; text-align: center; font-size: 15px; }
 .bk-sum b { font-size: 17px; color: var(--ok); }
 @media (prefers-reduced-motion: reduce) { .bk-item, .kocard.open .ko-back { animation: none; } }
+
+/* ---------- 구글 로그인 (구글 로그인으로 만든 사이트에서만) ---------- */
+.auth {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center; padding: 24px;
+  background: var(--bg);
+}
+.auth[hidden] { display: none; }
+body[data-auth="out"] > :not(.auth):not(script) { display: none !important; }
+.auth-card {
+  width: 100%; max-width: 360px;
+  display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center;
+}
+.auth-card .wordmark { font-size: 44px; margin-bottom: 8px; }
+.auth-msg { font-size: 17px; font-weight: 500; color: var(--ink2); min-height: 1.5em; }
+.auth-google { min-height: 44px; display: grid; place-items: center; }
+.auth-note { font-size: 14px; color: var(--muted); line-height: 1.6; max-width: 280px; }
+.auth-google[hidden], .auth-note[hidden] { display: none; }
+
+/* 내 메뉴: 누구로 들어왔는지, 가입 신청 표시 */
+.pop-who { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.pop-who b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.pop-who span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-who[hidden] { display: none; }
+.avatar-btn { position: relative; }
+.avatar-btn.has-badge::after {
+  content: ''; position: absolute; top: 6px; right: 6px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--danger); box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* 친구 계정: 허락받지 않은 메뉴와 주인만 쓰는 버튼은 숨겨요 */
+body.no-calendar [data-nav="calendar"], body.no-calendar a[href^="#calendar"], body.no-calendar a[href^="#event"],
+body.no-reading [data-nav="reading"], body.no-reading a[href^="#read"], body.no-reading a[href="#book"],
+body.no-reading a[href="#drill"], body.no-reading a[href="#roots"], body.no-reading a[href="#test"], body.no-reading #home-study,
+body.no-files [data-nav="files"], body.no-files a[href="#files"],
+body.no-slides [data-nav="slides"], body.no-slides a[href="#slides"],
+body.is-guest [data-upload], body.is-guest #inbox-open, body.is-guest #drive-quota, body.is-guest #widget-link { display: none !important; }
+
+/* 계정 관리 */
+.ac-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.ac-card {
+  border: 1px solid var(--line2); border-radius: 16px; background: var(--surface);
+  padding: 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.ac-card.pending { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.ac-card.blocked { opacity: .72; }
+.ac-head { display: flex; align-items: center; gap: 10px; }
+.ac-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; }
+.ac-badge { flex: none; font-size: 13px; padding: 4px 10px; border-radius: 12px; background: var(--soft); color: var(--ink2); }
+.ac-card.pending .ac-badge { background: var(--brand); color: var(--on-brand); }
+.ac-card.blocked .ac-badge { background: var(--danger-bg); color: var(--danger-ink); }
+.ac-mail { font-size: 13px; color: var(--muted); word-break: break-all; }
+.ac-h { font-size: 14px; color: var(--ink2); margin-top: 4px; }
+.ac-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.ac-acts .text-btn.danger { margin-left: auto; }

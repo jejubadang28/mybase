@@ -55,6 +55,7 @@ public class WidgetService extends RemoteViewsService {
             v.setTextViewText(R.id.row_title, r.title);
             v.setViewVisibility(R.id.row_title, r.title.isEmpty() ? View.GONE : View.VISIBLE);
             v.setTextViewText(R.id.row_body, r.body);
+            v.setViewVisibility(R.id.row_body, r.body == null || r.body.length() == 0 ? View.GONE : View.VISIBLE);
             v.setInt(R.id.row, "setBackgroundResource", r.bg);
             Intent fill = new Intent();
             if (r.ko) fill.putExtra(ClickActivity.EXTRA_KO, true);

@@ -75,8 +75,8 @@ final class Rows {
         add(out, schedule(store.optJSONArray("events"), now.toLocalDate()));
         add(out, book(days, dates, store));
         add(out, study(p, days, dates, store));
-        add(out, memos(store));
-        add(out, words(days, dates, store));
+        out.addAll(memos(store));
+        out.addAll(words(days, dates, store));
         add(out, kowords(p, days, dates));
         return out;
     }
@@ -371,52 +371,52 @@ final class Rows {
         return r;
     }
 
-    // ---------- 메모 ----------
-    private static Row memos(JSONObject store) {
+    // ---------- 메모 (한 줄에 하나씩) ----------
+    private static List<Row> memos(JSONObject store) {
+        List<Row> rows = new ArrayList<>();
         JSONArray todos = store.optJSONArray("todos");
-        if (todos == null || todos.length() == 0) return null;
-        StringBuilder list = new StringBuilder();
-        for (int i = 0; i < Math.min(10, todos.length()); i++) {
-            if (list.length() > 0) list.append('\n');
-            list.append("• ").append(todos.optString(i));
+        if (todos == null || todos.length() == 0) return rows;
+        Row h = new Row();
+        h.title = "메모 " + todos.length() + "개";
+        rows.add(h);
+        for (int i = 0; i < todos.length(); i++) {
+            Row r = new Row();
+            r.body = "• " + todos.optString(i);
+            rows.add(r);
         }
-        Row r = new Row();
-        r.title = "메모 " + todos.length() + "개";
-        r.body = list.toString();
-        return r;
+        return rows;
     }
 
-    // ---------- 오늘의 단어 (사이트에서 '봤어요' 한 단어는 빼요) ----------
-    private static Row words(JSONObject days, List<String> dates, JSONObject store) {
+    // ---------- 오늘의 단어 (한 줄에 하나씩, 사이트에서 '봤어요' 한 단어는 빼요) ----------
+    private static List<Row> words(JSONObject days, List<String> dates, JSONObject store) {
+        List<Row> rows = new ArrayList<>();
         String today = Data.today();
         String homeDate = dates.isEmpty() ? null : dates.get(0);
-        if (homeDate == null || Data.ageDays(today, homeDate) > 1) return null;
+        if (homeDate == null || Data.ageDays(today, homeDate) > 1) return rows;
         JSONObject hd = days.optJSONObject(homeDate);
         JSONArray ws = hd == null ? null : hd.optJSONArray("words");
         JSONObject seenAll = store.optJSONObject("wordsSeen");
         JSONObject seen = seenAll == null ? null : seenAll.optJSONObject(homeDate);
-        if (ws == null) return null;
-        SpannableStringBuilder sb = new SpannableStringBuilder();
-        int n = 0;
+        if (ws == null) return rows;
         for (int i = 0; i < ws.length(); i++) {
             JSONObject w = ws.optJSONObject(i);
             if (w == null) continue;
             String word = w.optString("w");
             if (seen != null && seen.has(word)) continue;
-            n++;
-            if (n > 6) continue;
-            if (sb.length() > 0) sb.append('\n');
-            int from = sb.length();
-            sb.append(word);
-            bold(sb, from);
-            sb.append("  ").append(w.optString("ko"));
+            SpannableStringBuilder sb = new SpannableStringBuilder(word);
+            bold(sb, 0);
+            sb.append("\n").append(w.optString("ko"));
+            Row r = new Row();
+            r.body = sb;
+            r.hash = "#read-" + homeDate;
+            rows.add(r);
         }
-        if (n == 0) return null;
-        Row r = new Row();
-        r.title = "오늘의 단어 " + n + "개";
-        r.body = sb;
-        r.hash = "#read-" + homeDate;
-        return r;
+        if (rows.isEmpty()) return rows;
+        Row h = new Row();
+        h.title = "오늘의 단어 " + rows.size() + "개";
+        h.hash = "#read-" + homeDate;
+        rows.add(0, h);
+        return rows;
     }
 
     // ---------- 오늘의 우리말 (누를 때마다 다음 말) ----------

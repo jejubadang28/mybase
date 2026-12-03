@@ -16,7 +16,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/w_muted"
-        android:textSize="14sp" />
+        android:textSize="24sp" />
 
     <TextView
         android:id="@+id/row_body"
@@ -24,8 +24,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
-        android:lineSpacingExtra="3dp"
-        android:maxLines="10"
+        android:lineSpacingExtra="4dp"
+        android:maxLines="30"
         android:textColor="@color/w_ink"
-        android:textSize="17sp" />
+        android:textSize="32sp" />
 </LinearLayout>

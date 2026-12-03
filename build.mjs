@@ -8,6 +8,8 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 
 // 멈출 때는 실행 결과 첫 화면(Annotations)에도 이유가 보이게 해요.
 function stop(msg) {
@@ -27,7 +29,16 @@ if (DRIVE_URL && !/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\
 if (DRIVE_URL && DRIVE_KEY.length < 16) stop('DRIVE_KEY 가 없거나 16자보다 짧아요. 드라이브 코드 맨 위 KEY 와 같은 값을 넣어 주세요.');
 if (!DRIVE_URL && DRIVE_KEY) stop('DRIVE_KEY 만 있고 DRIVE_URL 이 없어요. 웹 앱 주소를 DRIVE_URL 로 넣어 주세요.');
 console.log(DRIVE_URL ? '구글 드라이브 연결: 켜짐' : '구글 드라이브 연결: 없음 (이 기기에만 저장)');
-const driveApp = DRIVE_URL ? `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL, key: DRIVE_KEY })};\n` : '';
+// 구글 로그인: GitHub 의 Variables 에 GOOGLE_CLIENT_ID 를 넣으면 사이트 비밀번호 대신 구글 계정으로 들어와요.
+// 이때 사이트 화면에는 드라이브 KEY 를 넣지 않고(세션으로 확인), 나이스 시간표도 드라이브에만 올려요.
+const CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+if (CLIENT_ID && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(CLIENT_ID)) stop('GOOGLE_CLIENT_ID 모양이 이상해요. 구글 클라우드에서 받은 "…apps.googleusercontent.com" 으로 끝나는 클라이언트 ID 를 넣어 주세요.');
+if (CLIENT_ID && !(DRIVE_URL && DRIVE_KEY)) stop('구글 로그인은 드라이브 연결(DRIVE_URL·DRIVE_KEY)이 있어야 해요.');
+const AUTH_MODE = !!CLIENT_ID;
+console.log(AUTH_MODE ? '들어오는 방법: 구글 로그인 (사이트 비밀번호 없음)' : '들어오는 방법: 사이트 비밀번호');
+const driveApp = !DRIVE_URL ? '' : AUTH_MODE
+  ? `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};\nwindow.AUTH = ${JSON.stringify({ clientId: CLIENT_ID })};\n`
+  : `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL, key: DRIVE_KEY })};\n`;
 const drivePublic = DRIVE_URL ? `<script>window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};</script>\n` : '';
 
 // 앱에서 발표의 '공개하기'나 '지우기'를 누르면 드라이브 기록(data.json)의 siteDecks 에 적혀요.
@@ -101,11 +112,29 @@ for (const d of decks) {
 // ---------- 앱 한 파일로 합치기 ----------
 let app = read('app.html');
 app = swap(app, '<link rel="stylesheet" href="style.css">', `<style>\n${read('style.css')}\n</style>`, 'app.html 스타일');
-app = swap(app, '<script src="data.js"></script>', `<script>\n${safe(read('data.js'))}\nwindow.SITE.decks = ${safe(JSON.stringify(decks))};\n${safe(driveApp)}window.READING = ${safe(JSON.stringify(READING))};\nwindow.TT_LIVE = ${safe(JSON.stringify(ttLive))};\n</script>`, 'app.html 자료');
+app = swap(app, '<script src="data.js"></script>', `<script>\n${safe(read('data.js'))}\nwindow.SITE.decks = ${safe(JSON.stringify(decks))};\n${safe(driveApp)}window.READING = ${safe(JSON.stringify(READING))};\nwindow.TT_LIVE = ${safe(JSON.stringify(AUTH_MODE ? null : ttLive))};\n</script>`, 'app.html 자료');
 app = swap(app, '<script src="script.js"></script>', `<script>\n${safe(read('script.js'))}\n</script>`, 'app.html 동작');
-app = swap(app, 'class="logout" href="index.html"', 'class="logout" href="index.html?staticrypt_logout"', 'app.html 로그아웃');
+if (!AUTH_MODE) app = swap(app, 'class="logout" href="index.html"', 'class="logout" href="index.html?staticrypt_logout"', 'app.html 로그아웃');
 writeFileSync('.build/index.html', app);
 
+if (AUTH_MODE) {
+  // 구글 로그인: 앱은 잠그지 않고 그대로 올려요. 대신 드라이브 코드가 계정마다 확인해요.
+  writeFileSync('dist/index.html', app);
+  // 잠긴 발표를 앱에서 열 수 있게 잠금 열쇠(비밀번호를 여러 번 바꾼 값)와 나이스 시간표를 드라이브에 올려요.
+  try {
+    const salt = JSON.parse(read('.staticrypt.json')).salt;
+    const siteHash = await require('staticrypt/lib/cryptoEngine.js').hashPassword(password, salt);
+    const r = await fetch(DRIVE_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'ciPut', key: DRIVE_KEY, siteHash, tt: ttLive }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const j = await r.json();
+    console.log(j && j.ok ? '드라이브에 잠긴 발표 열쇠와 시간표를 올렸어요.' : '드라이브에 올리지 못했어요: ' + ((j && j.error) || '답이 없어요') + ' (드라이브 코드를 새 버전으로 배포했는지 확인해 주세요)');
+  } catch (e) {
+    console.log('드라이브에 올리지 못했어요: ' + ((e && e.message) || e));
+  }
+} else {
 // ---------- 비밀번호로 잠그기 ----------
 execFileSync('npx', [
   'staticrypt', '.build/index.html',
@@ -115,7 +144,8 @@ execFileSync('npx', [
   '--remember', '30',
   '--short',
 ], { stdio: 'inherit', env: process.env });
-if (!existsSync('dist/index.html')) throw new Error('[멈춤] 잠근 파일(dist/index.html)이 만들어지지 않았어요.');
+}
+if (!existsSync('dist/index.html')) throw new Error('[멈춤] 사이트 첫 파일(dist/index.html)이 만들어지지 않았어요.');
 
 // ---------- 공개 자료실 ----------
 const pub = {

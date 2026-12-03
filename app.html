@@ -15,6 +15,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="app">
+<!-- 구글 로그인 화면 (구글 로그인으로 만든 사이트에서만 보여요) -->
+<div class="auth" id="auth" hidden>
+  <div class="auth-card">
+    <h1 class="wordmark lg">MY BASE<span class="dot" aria-hidden="true"></span></h1>
+    <p class="auth-msg" id="auth-msg" aria-live="polite">구글 계정으로 들어와요</p>
+    <div class="auth-google" id="auth-google"></div>
+    <p class="auth-note" id="auth-note">처음이면 가입 신청이 돼요. 사이트 주인이 허락하면 들어올 수 있어요.</p>
+    <button class="text-btn" type="button" id="auth-again" hidden>다시 로그인하기</button>
+  </div>
+</div>
 <header class="topbar" id="topbar">
   <a class="wordmark sm" href="#home" data-nav="home" aria-label="MY BASE 홈">MY BASE<span class="dot" aria-hidden="true"></span></a>
   <div class="tb-tools">
@@ -53,6 +63,8 @@
   </nav>
 
   <div class="pop me" id="me-menu" hidden>
+    <p class="pop-who" id="me-who" hidden></p>
+    <a class="pop-item" id="accounts-link" href="#accounts" hidden>계정 관리</a>
     <a class="pop-item" href="share.html">공개 자료실</a>
     <a class="pop-item" id="widget-link" href="#" hidden>위젯 연결</a>
     <a class="logout" href="index.html">로그아웃</a>
@@ -331,6 +343,15 @@
     <div class="center-actions tight"><button class="text-btn" type="button" id="inbox-open" hidden>파일 받기 링크</button></div>
     <ul class="list" id="file-list"></ul>
     <p class="muted center" id="file-empty" hidden></p>
+  </section>
+
+  <!-- ======================= 계정 관리 (구글 로그인, 주인만) ======================= -->
+  <section class="view narrow" data-view="accounts" data-title="계정 관리" aria-labelledby="ac-h" hidden>
+    <div class="page-head">
+      <h1 id="ac-h">계정 관리</h1>
+      <p class="muted">친구가 처음 구글로 로그인하면 가입 신청이 와요. 허락하고, 그 친구에게 보여 줄 메뉴를 골라 주세요. 메모와 일정은 계정마다 따로 저장돼요.</p>
+    </div>
+    <div class="ac-list" id="ac-list"></div>
   </section>
 
   <!-- ======================= 발표 ======================= -->

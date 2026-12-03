@@ -15,7 +15,13 @@
 // 앱에서 발표를 공개·나만 보기로 바꾸거나 지우면 사이트를 저절로 다시 올려요.
 // 그러려면 프로젝트 설정 → 스크립트 속성에 GITHUB_TOKEN (Actions 읽기·쓰기 권한만 준 GitHub 열쇠)을 넣어요.
 // 열쇠는 이 코드에 적지 말고 스크립트 속성에만 두세요. 없으면 예전처럼 다음에 사이트를 올릴 때 반영돼요.
+//
+// 구글 로그인(계정마다 다른 화면): CLIENT_ID 에 구글 클라우드에서 만든 'OAuth 클라이언트 ID'를 넣어요.
+//   이 스크립트를 만든 구글 계정이 관리자(주인)예요. 다른 사람은 처음 로그인하면 '가입 신청'이 되고,
+//   주인이 사이트의 '계정 관리'에서 허락해야 들어올 수 있어요. 친구는 자기 메모·일정만 따로 저장해요.
+//   KEY 는 GitHub(사이트 만들기)와 위젯 앱만 써요. 사이트 화면에는 KEY 가 들어가지 않아요.
 const KEY = '';
+const CLIENT_ID = '';
 const REPO = 'jejubadang28/mybase';
 const WORKFLOW = 'deploy.yml';
 const ROOT_NAME = 'MY BASE';
@@ -69,15 +75,65 @@ function route_(p) {
     return { ok: true, public: inboxPublic_() };
   }
 
-  if (KEY.length < 16 || p.key !== KEY) return { ok: false, error: '열쇠가 맞지 않아요' };
+  // 구글 로그인: 구글이 준 확인증(idToken)을 확인하고 세션을 줘요
+  if (action === 'login') return login_(p);
+
+  const who = auth_(p);
+  if (!who) return p.session ? { ok: false, auth: false, error: '다시 로그인해 주세요' } : { ok: false, error: '열쇠가 맞지 않아요' };
+  if (who.role !== 'owner') {
+    const need = FRIEND_CAN[action];
+    const can = need === true || (need && [].concat(need).some(function (m) { return who.menus.indexOf(m) !== -1; }));
+    if (!can) return { ok: false, error: '이 계정에서는 쓸 수 없는 기능이에요' };
+  }
 
   switch (action) {
     case 'ping':
       return { ok: true };
-    case 'list':
-      return { ok: true, items: list_(false), quota: quota_() };
+    case 'me':
+      return { ok: true, me: me_(who.email) };
+    case 'logout':
+      return withLock_(function () {
+        const ss = sessions_();
+        delete ss[sha_(String(p.session || ''))];
+        saveSessions_(ss);
+        return { ok: true };
+      });
+    case 'accounts':
+      return { ok: true, owner: ownerEmail_(), accounts: accountList_() };
+    case 'accountSave':
+      return withLock_(function () { return accountSave_(p); });
+    case 'accountDelete':
+      return withLock_(function () { return accountDelete_(p); });
+    case 'widgetKey':
+      return { ok: true, key: KEY };
+    case 'siteKey': {
+      const h = PropertiesService.getScriptProperties().getProperty('siteHash');
+      return h ? { ok: true, hash: h } : { ok: false, error: '잠긴 발표 열쇠가 아직 없어요. 사이트를 한 번 다시 올려 주세요.' };
+    }
+    case 'tt': {
+      const f = findFile_(folder_('기록'), 'timetable-live.json');
+      return { ok: true, tt: f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : null };
+    }
+    case 'ciPut':
+      // 사이트 만들기(GitHub)가 KEY 로 올려요: 잠긴 발표 열쇠, 나이스 시간표
+      if (!p.key) return { ok: false, error: 'KEY 로만 할 수 있어요' };
+      return withLock_(function () {
+        if (p.siteHash) PropertiesService.getScriptProperties().setProperty('siteHash', String(p.siteHash));
+        if (p.tt) writeText_(folder_('기록'), 'timetable-live.json', JSON.stringify(p.tt));
+        return { ok: true };
+      });
+    case 'list': {
+      if (who.role === 'owner') return { ok: true, items: list_(false), quota: quota_() };
+      // 친구: 허락받은 메뉴의 것만, 자료실은 공개한 파일만
+      return { ok: true, items: list_(false).filter(function (it) {
+        if (it.kind === 'decks') return who.menus.indexOf('slides') !== -1;
+        if (it.kind === 'files') return who.menus.indexOf('files') !== -1 && it.public;
+        return false;
+      }) };
+    }
     case 'get': {
       const f = mine_(p.id);
+      if (who.role !== 'owner' && kindOf_(f) !== 'decks') return { ok: false, error: '이 계정에서는 열 수 없는 파일이에요' };
       return { ok: true, name: f.getName(), text: f.getBlob().getDataAsString('UTF-8') };
     }
     case 'upload':
@@ -117,18 +173,22 @@ function route_(p) {
         return { ok: true };
       });
     }
-    case 'readings':
-      return readings_(p);
+    case 'readings': {
+      const r = readings_(p);
+      if (who.role !== 'owner') { delete r.wordbook; delete r.tests; delete r.streak; }
+      return r;
+    }
     case 'load': {
-      const f = findFile_(folder_('기록'), 'data.json');
+      const f = findFile_(folder_('기록'), dataName_(who));
       const text = f ? f.getBlob().getDataAsString('UTF-8') : '';
       return { ok: true, data: text ? JSON.parse(text) : null };
     }
     case 'save': {
       const data = p.data || {};
       withLock_(function () {
-        writeText_(folder_('기록'), 'data.json', JSON.stringify(data));
+        writeText_(folder_('기록'), dataName_(who), JSON.stringify(data));
       });
+      if (who.role !== 'owner') return { ok: true };
       return { ok: true, rebuild: siteDecksChanged_(data.siteDecks) };
     }
     default:
@@ -174,6 +234,138 @@ function rebuild_() {
 // 처음이면 '외부 서비스에 연결' 권한을 물어요. 실행 로그에 started 가 나오면 성공이에요 (사이트가 한 번 다시 올라가요).
 function testRebuild() {
   Logger.log('사이트 다시 올리기: ' + rebuild_());
+}
+
+// ===== 구글 로그인과 계정 =====
+// 친구 계정이 할 수 있는 일: true 는 늘, 문자열·배열은 그 메뉴를 허락받았을 때만
+const FRIEND_CAN = {
+  ping: true, me: true, logout: true, load: true, save: true,
+  readings: 'reading',
+  list: ['files', 'slides'], get: 'slides', siteKey: 'slides',
+  tt: 'calendar'
+};
+const MENUS = ['calendar', 'reading', 'files', 'slides'];
+const SESSION_DAYS = 60;
+const MAX_PENDING = 20;
+
+function ownerEmail_() {
+  return String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+}
+
+function sha_(text) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+function propJson_(name) {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(name) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function accounts_() { return propJson_('accounts'); }
+function saveAccounts_(a) { PropertiesService.getScriptProperties().setProperty('accounts', JSON.stringify(a)); }
+function sessions_() { return propJson_('sessions'); }
+function saveSessions_(ss) {
+  const now = Date.now();
+  Object.keys(ss).forEach(function (k) { if (!ss[k] || ss[k].x < now) delete ss[k]; });
+  PropertiesService.getScriptProperties().setProperty('sessions', JSON.stringify(ss));
+}
+
+function cleanMenus_(m) {
+  return (Array.isArray(m) ? m : []).map(String).filter(function (x, i, a) { return MENUS.indexOf(x) !== -1 && a.indexOf(x) === i; });
+}
+
+// 누가 보냈는지: KEY → 주인, 세션 → 그 계정 (허락받은 계정만)
+function auth_(p) {
+  if (p.key) return KEY.length >= 16 && p.key === KEY ? { role: 'owner', email: ownerEmail_(), menus: MENUS.slice() } : null;
+  if (!p.session) return null;
+  const s = sessions_()[sha_(String(p.session))];
+  if (!s || s.x < Date.now()) return null;
+  const owner = ownerEmail_();
+  if (s.e === owner) return { role: 'owner', email: owner, menus: MENUS.slice() };
+  const a = accounts_()[s.e];
+  if (!a || a.status !== 'ok') return null;
+  return { role: 'friend', email: s.e, menus: cleanMenus_(a.menus) };
+}
+
+function me_(email) {
+  const owner = ownerEmail_(), a = accounts_()[email] || {};
+  if (email === owner) return { email: email, name: a.name || '주인', role: 'owner', menus: MENUS.slice() };
+  return { email: email, name: a.name || email.split('@')[0], role: 'friend', menus: cleanMenus_(a.menus) };
+}
+
+function dataName_(who) {
+  return who.role === 'owner' ? 'data.json' : 'u-' + sha_(who.email).slice(0, 16) + '.json';
+}
+
+function login_(p) {
+  const cid = CLIENT_ID || PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '';
+  if (!cid) return { ok: false, error: '구글 로그인이 아직 설정되지 않았어요' };
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(p.idToken || '')), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return { ok: false, error: '구글 로그인을 확인하지 못했어요. 다시 해 주세요.' };
+  const t = JSON.parse(res.getContentText());
+  if (t.aud !== cid || (t.iss !== 'accounts.google.com' && t.iss !== 'https://accounts.google.com')) return { ok: false, error: '이 사이트의 로그인이 아니에요' };
+  if (String(t.email_verified) !== 'true' || !t.email) return { ok: false, error: '확인된 이메일이 없는 구글 계정이에요' };
+  if (Number(t.exp) * 1000 < Date.now()) return { ok: false, error: '로그인 시간이 지났어요. 다시 해 주세요.' };
+  const email = String(t.email).toLowerCase(), owner = ownerEmail_();
+  return withLock_(function () {
+    const accs = accounts_();
+    let a = accs[email];
+    if (email !== owner) {
+      if (!a) {
+        const waiting = Object.keys(accs).filter(function (k) { return accs[k].status === 'pending'; }).length;
+        if (waiting >= MAX_PENDING) return { ok: false, error: '가입 신청이 너무 많아요. 나중에 다시 해 주세요.' };
+        a = accs[email] = { name: clean_(t.name || email.split('@')[0], 30), status: 'pending', menus: ['calendar'], created: Date.now() };
+      }
+      a.last = Date.now();
+      saveAccounts_(accs);
+      if (a.status !== 'ok') return { ok: true, status: a.status, name: a.name };
+    }
+    const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    const ss = sessions_();
+    ss[sha_(token)] = { e: email, x: Date.now() + SESSION_DAYS * 864e5 };
+    saveSessions_(ss);
+    return { ok: true, status: 'ok', session: token, me: me_(email) };
+  });
+}
+
+function accountList_() {
+  const accs = accounts_();
+  return Object.keys(accs).map(function (e) {
+    const a = accs[e];
+    return { email: e, name: a.name || '', status: a.status || 'pending', menus: cleanMenus_(a.menus), created: a.created || 0, last: a.last || 0 };
+  }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || y.created - x.created; });
+}
+
+function accountSave_(p) {
+  const email = String(p.email || '').toLowerCase();
+  const accs = accounts_();
+  if (!accs[email]) return { ok: false, error: '없는 계정이에요' };
+  const a = accs[email];
+  if (typeof p.name === 'string' && p.name.trim()) a.name = clean_(p.name, 30);
+  if (['ok', 'pending', 'blocked'].indexOf(p.status) !== -1) a.status = p.status;
+  if (Array.isArray(p.menus)) a.menus = cleanMenus_(p.menus);
+  saveAccounts_(accs);
+  if (a.status !== 'ok') {
+    // 막거나 다시 신청 상태로 돌리면 그 계정의 세션을 모두 끊어요
+    const ss = sessions_();
+    Object.keys(ss).forEach(function (k) { if (ss[k].e === email) delete ss[k]; });
+    saveSessions_(ss);
+  }
+  return { ok: true, accounts: accountList_() };
+}
+
+function accountDelete_(p) {
+  const email = String(p.email || '').toLowerCase();
+  const accs = accounts_();
+  if (!accs[email]) return { ok: false, error: '없는 계정이에요' };
+  delete accs[email];
+  saveAccounts_(accs);
+  const ss = sessions_();
+  Object.keys(ss).forEach(function (k) { if (ss[k].e === email) delete ss[k]; });
+  saveSessions_(ss);
+  const f = findFile_(folder_('기록'), 'u-' + sha_(email).slice(0, 16) + '.json');
+  if (f) f.setTrashed(true);
+  return { ok: true, accounts: accountList_() };
 }
 
 function json_(o) {

@@ -46,6 +46,7 @@ jobs:
           STATICRYPT_PASSWORD: ${{ secrets.STATICRYPT_PASSWORD }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_KEY: ${{ secrets.DRIVE_KEY }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           TIMETABLE_LIVE: ${{ runner.temp }}/timetable-live.json
       - uses: actions/upload-pages-artifact@v4
         with:

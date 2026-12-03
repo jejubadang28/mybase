@@ -63,19 +63,102 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms || (action ? 5000 : 2400));
   }
 
+  /* ---------- 구글 로그인 (build.mjs 가 window.AUTH = { clientId } 를 넣었을 때만) ----------
+     사이트 비밀번호 대신 구글 계정으로 들어와요. 주인(드라이브 코드를 만든 계정)은 모든 메뉴,
+     친구는 주인이 '계정 관리'에서 허락한 메뉴만 보이고, 메모·일정은 계정마다 따로 저장돼요. */
+  var AUTH = page === 'app' && window.AUTH && window.AUTH.clientId && window.DRIVE && window.DRIVE.url ? window.AUTH : null;
+  var SESSION = null, ME = null;
+  var USER_KEYS = ['mybase-data', 'mybase-fired', 'mybase-dayplan', 'mybase-reading-drive', 'mybase-tt'];
+  if (AUTH) {
+    try { SESSION = localStorage.getItem('mybase-session') || null; ME = JSON.parse(localStorage.getItem('mybase-me') || 'null'); } catch (e) {}
+    if (!SESSION || !ME || !ME.email) { showLogin(); return; }
+  }
+  var OWNER = !AUTH || ME.role === 'owner';
+  function can(menu) { return OWNER || (ME.menus || []).indexOf(menu) !== -1; }
+  var VIEW_MENU = { calendar: 'calendar', event: 'calendar', reading: 'reading', read: 'reading', drill: 'reading', roots: 'reading', test: 'reading', book: 'reading', files: 'files', slides: 'slides' };
+  function viewAllowed(v) { return v === 'accounts' ? (AUTH && OWNER) : (!VIEW_MENU[v] || can(VIEW_MENU[v])); }
+  if (AUTH) {
+    document.body.classList.add(OWNER ? 'is-owner' : 'is-guest');
+    ['calendar', 'reading', 'files', 'slides'].forEach(function (m) { if (!can(m)) document.body.classList.add('no-' + m); });
+  }
+  function signOut(msg) {
+    try {
+      localStorage.removeItem('mybase-session'); localStorage.removeItem('mybase-me');
+      USER_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+      if (msg) sessionStorage.setItem('mybase-auth-msg', msg);
+    } catch (e) {}
+    location.replace(location.pathname);
+  }
+  function showLogin() {
+    document.body.setAttribute('data-auth', 'out');
+    var box = document.getElementById('auth'); if (!box) return;
+    box.hidden = false;
+    var msgEl = document.getElementById('auth-msg'), note = document.getElementById('auth-note');
+    var again = document.getElementById('auth-again'), btnBox = document.getElementById('auth-google');
+    var first = '';
+    try { first = sessionStorage.getItem('mybase-auth-msg') || ''; sessionStorage.removeItem('mybase-auth-msg'); } catch (e) {}
+    if (first) msgEl.textContent = first;
+    var night = root.getAttribute('data-mode') === 'night';
+    function draw() {
+      if (!window.google || !google.accounts || !google.accounts.id) return false;
+      google.accounts.id.initialize({ client_id: AUTH.clientId, callback: onCred, auto_select: false, cancel_on_tap_outside: true, itp_support: true, use_fedcm_for_button: true });
+      btnBox.textContent = '';
+      google.accounts.id.renderButton(btnBox, { theme: night ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ko', width: 260 });
+      return true;
+    }
+    function onCred(resp) {
+      msgEl.textContent = '확인하는 중…'; note.hidden = true; btnBox.hidden = true;
+      fetch(window.DRIVE.url, { method: 'POST', body: JSON.stringify({ action: 'login', idToken: resp && resp.credential }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error((j && j.error) || '로그인하지 못했어요');
+          if (j.status === 'pending') {
+            msgEl.textContent = (j.name ? j.name + '님, ' : '') + '가입 신청을 보냈어요';
+            note.textContent = '사이트 주인이 허락하면 다시 로그인해 주세요.'; note.hidden = false; again.hidden = false; return;
+          }
+          if (j.status === 'blocked') { msgEl.textContent = '들어올 수 없는 계정이에요'; note.hidden = true; again.hidden = false; return; }
+          try {
+            if (localStorage.getItem('mybase-who') !== j.me.email) USER_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+            localStorage.setItem('mybase-who', j.me.email);
+            localStorage.setItem('mybase-session', j.session);
+            localStorage.setItem('mybase-me', JSON.stringify(j.me));
+          } catch (e) {}
+          location.reload();
+        })
+        .catch(function (e) { msgEl.textContent = e.message; again.hidden = false; });
+    }
+    again.addEventListener('click', function () {
+      again.hidden = true; btnBox.hidden = false; note.hidden = false;
+      msgEl.textContent = '구글 계정으로 들어와요';
+      note.textContent = '처음이면 가입 신청이 돼요. 사이트 주인이 허락하면 들어올 수 있어요.';
+      try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+      draw();
+    });
+    var gs = document.createElement('script');
+    gs.src = 'https://accounts.google.com/gsi/client'; gs.async = true;
+    gs.onload = function () { if (!draw()) msgEl.textContent = '구글 로그인을 불러오지 못했어요'; };
+    gs.onerror = function () { msgEl.textContent = '구글 로그인을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; };
+    document.head.appendChild(gs);
+  }
+
   /* ---------- 저장: 이 기기 + (연결했으면) 구글 드라이브 ----------
-     build.mjs 가 window.DRIVE = { url, key } 를 넣어 줘요. 없으면 이 기기에만 저장해요. */
+     build.mjs 가 window.DRIVE = { url, key } 를 넣어 줘요(구글 로그인 때는 key 없이 세션으로). 없으면 이 기기에만 저장해요. */
   var STORE_KEY = 'mybase-data';
   var store = {};
   try { store = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { store = {}; }
   var DRIVE = window.DRIVE && window.DRIVE.url ? window.DRIVE : null;
-  var driveOn = !!(DRIVE && DRIVE.key);
+  var driveOn = !!(DRIVE && (AUTH ? SESSION : DRIVE.key));
+  function authPart() { return AUTH ? { session: SESSION } : { key: (DRIVE && DRIVE.key) || '' }; }
   function drive(action, payload) {
     if (!DRIVE) return Promise.reject(new Error('드라이브가 연결되지 않았어요'));
-    var body = Object.assign({ action: action, key: DRIVE.key || '' }, payload || {});
+    var body = Object.assign({ action: action }, authPart(), payload || {});
     return fetch(DRIVE.url, { method: 'POST', body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || '드라이브에서 답이 없어요'); return j; });
+      .then(function (j) {
+        if (AUTH && j && j.auth === false) { signOut(j.error || '다시 로그인해 주세요'); throw new Error(j.error || '다시 로그인해 주세요'); }
+        if (!j || !j.ok) throw new Error((j && j.error) || '드라이브에서 답이 없어요');
+        return j;
+      });
   }
   /* 드라이브로 보낼 일을 잠깐 모았다가 한 번에 보내요. 화면을 닫을 때는 바로 보내요. */
   var pending = {}, pendTimer = null;
@@ -90,7 +173,7 @@
     Object.keys(jobs).forEach(function (id) {
       var payload = jobs[id].fn(), action = jobs[id].action;
       if (useBeacon && navigator.sendBeacon) {
-        try { if (navigator.sendBeacon(DRIVE.url, JSON.stringify(Object.assign({ action: action, key: DRIVE.key }, payload)))) return; } catch (e) {}
+        try { if (navigator.sendBeacon(DRIVE.url, JSON.stringify(Object.assign({ action: action }, authPart(), payload)))) return; } catch (e) {}
       }
       drive(action, payload).catch(function () {});
     });
@@ -182,7 +265,7 @@
   /* =========================================================
      파일·발표 목록
      ========================================================= */
-  var withShare = page === 'app';
+  var withShare = page === 'app' && OWNER;
   var driveFiles = [], driveDecks = [], driveInbox = [];
   function allFiles() { return driveInbox.concat(driveFiles, SITE.files); }
   /* 사이트에 들어 있는 발표(data.js). 공개하기·지우기를 누르면 기록에 적어 두고,
@@ -245,6 +328,19 @@
       toast('발표를 열지 못했어요: ' + e.message);
     });
   }
+  /* 구글 로그인일 때 잠긴 사이트 발표: 드라이브에서 잠금 열쇠(비밀번호를 바꾼 값)를 받아 바로 열어요. */
+  var lockHash = null;
+  function openLockedDeck(d) {
+    var w = null;
+    try { w = window.open('', '_blank'); } catch (e) {}
+    (lockHash ? Promise.resolve(lockHash) : drive('siteKey').then(function (j) { lockHash = j.hash; return j.hash; })).then(function (h) {
+      var url = d.url + '#staticrypt_pwd=' + encodeURIComponent(h);
+      if (w && !w.closed) w.location.href = url; else location.href = url;
+    }).catch(function (e) {
+      if (w) { try { w.close(); } catch (x) {} }
+      toast('발표를 열지 못했어요: ' + e.message);
+    });
+  }
   function fileItem(f) {
     var li = el('li', 'in' + (f.fresh ? ' fresh' : ''));
     li.id = f.id;
@@ -278,6 +374,7 @@
     var box = el('div', 'deck'); box.id = d.id;
     var a = el('a', 'deck-link'); a.href = d.url || '#';
     if (d.drive) a.addEventListener('click', function (e) { e.preventDefault(); openDriveDeck(d); });
+    else if (AUTH && d.site && !d.built) a.addEventListener('click', function (e) { e.preventDefault(); openLockedDeck(d); });
     var th = el('span', 'thumb'); th.appendChild(el('i')); th.appendChild(el('i'));
     var tt = el('span', 'deck-title', d.title);
     if (d.fresh) tt.appendChild(el('span', 'newtag', '방금'));
@@ -314,7 +411,7 @@
       var onlyPublic = id === 'share-decks';
       box.textContent = '';
       allDecks().filter(function (d) { return !onlyPublic || d.public; }).forEach(function (d) { box.appendChild(deckCard(d)); });
-      if (!onlyPublic) {
+      if (!onlyPublic && OWNER) {
         var n = el('button', 'deck new-deck'); n.type = 'button';
         n.appendChild(svgIcon(['M12 5v14', 'M5 12h14']));
         n.appendChild(el('b', '', '발표 올리기'));
@@ -395,6 +492,7 @@
   }
   function loadDriveList() {
     if (!DRIVE || (page === 'app' && !driveOn)) return;
+    if (page === 'app' && !can('files') && !can('slides')) return;
     drive(page === 'app' ? 'list' : 'listPublic').then(function (j) {
       driveFiles = []; driveDecks = []; driveInbox = [];
       (j.items || []).forEach(function (it) { (it.kind === 'decks' ? driveDecks : it.kind === 'inbox' ? driveInbox : driveFiles).push(fromDrive(it)); });
@@ -765,6 +863,16 @@
   var evSeq = maxSeq(events);
   function saveEvents() { store.events = events; saveStore(); if (typeof refreshPlan === 'function') refreshPlan(); }
   onStoreReload(function () { events = normEvents(Array.isArray(store.events) ? store.events : SITE.events); evSeq = maxSeq(events); if (calGrid) refreshCalendar(); else renderGlance(); refreshPlan(); });
+  // 구글 로그인일 때: 나이스 시간표는 사이트 파일이 아니라 드라이브에서 받아요 (사이트를 만들 때 올려 둬요)
+  if (AUTH && driveOn && can('calendar')) {
+    drive('tt').then(function (j) {
+      if (!j.tt || !j.tt.days || JSON.stringify(j.tt) === JSON.stringify(TT_LIVE)) return;
+      TT_LIVE = j.tt;
+      try { localStorage.setItem('mybase-tt', JSON.stringify(j.tt)); } catch (e) {}
+      if (calGrid) refreshCalendar(); else renderGlance();
+      refreshPlan();
+    }).catch(function () {});
+  }
   function startOfWeek(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); }
   function addDays(key, n) { var d = parseYmd(key); d.setDate(d.getDate() + n); return ymd(d); }
   function occursOn(ev, key) {
@@ -848,6 +956,7 @@
   /* 시간표: 나이스에서 받은 날짜별 시간표(window.TT_LIVE)가 있으면 그날 것을, 없으면 data.js 의 기본 시간표를 써요.
      나이스의 평소 시간표(usual)와 그날 과목이 다르면 '바뀜'으로 보여 줘요. 평소대로면 사진 시간표의 과목 이름을 써요. */
   var TT_LIVE = window.TT_LIVE && window.TT_LIVE.days ? window.TT_LIVE : null;
+  if (AUTH && !TT_LIVE) { try { var ttc = JSON.parse(localStorage.getItem('mybase-tt') || 'null'); if (ttc && ttc.days) TT_LIVE = ttc; } catch (e) {} }
   function lessonsFor(key) {
     var wd = parseYmd(key).getDay(), base = SITE.timetable[wd] || [];
     var live = TT_LIVE && TT_LIVE.days[key], usual = TT_LIVE && TT_LIVE.usual && TT_LIVE.usual[wd];
@@ -1486,7 +1595,7 @@
   }
   function saveMark(date) {
     saveStore();
-    queue('mark:' + date, 'mark', function () { return { date: date, mark: store.marks[date] }; });
+    if (OWNER) queue('mark:' + date, 'mark', function () { return { date: date, mark: store.marks[date] }; });
   }
   function applyLocalResults() {
     readings.forEach(function (r) { var m = marksFor(r.date, false); if (m && m.result) r.result = m.result; });
@@ -1641,7 +1750,7 @@
     });
   }
   function syncDriveReading(force) {
-    if (!driveOn || !baseReading) return;
+    if (!driveOn || !baseReading || !can('reading')) return;
     if (!force && Date.now() - rcLast < 10 * 60 * 1000) return;
     rcLast = Date.now();
     var c = rcLoad(), have = {};
@@ -2531,6 +2640,95 @@
   viewHooks.test = renderTest;
   viewHooks.book = renderBook;
 
+  /* ---------- 구글 로그인: 내 메뉴(누구인지·로그아웃)와 계정 관리(주인만) ---------- */
+  var MENU_LABEL = [['calendar', '캘린더·시간표'], ['reading', '아침 읽기·연습'], ['files', '자료실 (공개 파일만)'], ['slides', '발표 (보기만)']];
+  var acList = [];
+  function markPending(n) {
+    var link = $('accounts-link'), mb = $('me-btn');
+    if (link) link.textContent = '계정 관리' + (n ? ' · 가입 신청 ' + n : '');
+    if (mb) mb.classList.toggle('has-badge', !!n);
+  }
+  function pendingCount() { return acList.filter(function (a) { return a.status === 'pending'; }).length; }
+  function renderAccounts() {
+    var box = $('ac-list'); if (!box) return;
+    box.textContent = ''; emptyMsg(box, '불러오는 중…');
+    drive('accounts').then(function (j) { acList = j.accounts || []; drawAccounts(); })
+      .catch(function (e) { box.textContent = ''; emptyMsg(box, '불러오지 못했어요: ' + e.message); });
+  }
+  function acSave(a, patch, msg) {
+    drive('accountSave', Object.assign({ email: a.email }, patch)).then(function (j) {
+      acList = j.accounts || acList; drawAccounts(); if (msg) toast(msg);
+    }).catch(function (e) { toast('저장하지 못했어요: ' + e.message, 4000); renderAccounts(); });
+  }
+  function drawAccounts() {
+    var box = $('ac-list'); if (!box) return;
+    box.textContent = '';
+    markPending(pendingCount());
+    if (!acList.length) { emptyMsg(box, '아직 가입 신청이 없어요. 친구에게 사이트 주소를 알려 주고 구글 계정으로 로그인해 보라고 하세요.'); return; }
+    acList.forEach(function (a) { box.appendChild(acCard(a)); });
+  }
+  function acCard(a) {
+    var card = el('div', 'ac-card ' + a.status);
+    var head = el('div', 'ac-head');
+    var name = el('input', 'field ac-name'); name.type = 'text'; name.value = a.name; name.maxLength = 30;
+    name.setAttribute('aria-label', a.email + ' 이름');
+    name.addEventListener('change', function () { var v = name.value.trim(); if (v && v !== a.name) acSave(a, { name: v }, '이름을 바꿨어요'); });
+    head.appendChild(name);
+    head.appendChild(el('span', 'ac-badge', a.status === 'pending' ? '가입 신청' : a.status === 'blocked' ? '막음' : '허락함'));
+    card.appendChild(head);
+    card.appendChild(el('p', 'ac-mail', a.email + (a.last ? ' · 마지막 로그인 ' + whenText(a.last) : '')));
+    card.appendChild(el('p', 'ac-h', '보이는 메뉴 (홈의 메모는 늘 보여요)'));
+    var chips = el('div', 'chips ac-menus');
+    MENU_LABEL.forEach(function (m) {
+      var b = el('button', 'chip-btn', m[1]); b.type = 'button';
+      b.setAttribute('aria-pressed', a.menus.indexOf(m[0]) !== -1 ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        var on = a.menus.indexOf(m[0]) !== -1;
+        a.menus = on ? a.menus.filter(function (x) { return x !== m[0]; }) : a.menus.concat(m[0]);
+        b.setAttribute('aria-pressed', on ? 'false' : 'true');
+        acSave(a, { menus: a.menus }, (on ? '“' + m[1] + '”을 숨겼어요' : '“' + m[1] + '”을 보이게 했어요'));
+      });
+      chips.appendChild(b);
+    });
+    card.appendChild(chips);
+    var acts = el('div', 'ac-acts');
+    function act(label, cls, fn) { var b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); acts.appendChild(b); }
+    if (a.status !== 'ok') act(a.status === 'pending' ? '허락하기' : '다시 허락하기', 'btn primary', function () { acSave(a, { status: 'ok' }, a.name + '님을 허락했어요'); });
+    if (a.status !== 'blocked') act(a.status === 'pending' ? '거절하기' : '막기', 'btn outline', function () { acSave(a, { status: 'blocked' }, a.name + '님을 막았어요'); });
+    act('지우기', 'text-btn danger', function () {
+      askChoice('계정 지우기', '"' + a.name + '" 계정을 지울까요?', [{ label: '지우기', sub: '이 계정의 메모·일정도 드라이브 휴지통으로 옮겨요. 다시 로그인하면 새 가입 신청이 돼요', danger: true, run: function () {
+        drive('accountDelete', { email: a.email }).then(function (j) { acList = j.accounts || []; drawAccounts(); toast('지웠어요'); })
+          .catch(function (e) { toast('지우지 못했어요: ' + e.message, 4000); });
+      } }]);
+    });
+    card.appendChild(acts);
+    return card;
+  }
+  if (page === 'app' && AUTH) {
+    viewHooks.accounts = renderAccounts;
+    (function () {
+      var who = $('me-who'), meSpan = document.querySelector('#me-btn span');
+      if (who) { who.hidden = false; who.textContent = ''; who.appendChild(el('b', '', ME.name || '')); who.appendChild(el('span', '', ME.email)); }
+      if (meSpan && ME.name) meSpan.textContent = ME.name.trim().charAt(0);
+      var out = document.querySelector('#me-menu .logout');
+      if (out) out.addEventListener('click', function (e) {
+        e.preventDefault();
+        flush(false);
+        drive('logout').catch(function () {}).then(function () { signOut('로그아웃했어요'); });
+      });
+      // 주인이 이름·메뉴를 바꿨으면 화면을 다시 맞춰요
+      drive('me').then(function (j) {
+        if (!j.me || JSON.stringify([ME.name, ME.role, ME.menus]) === JSON.stringify([j.me.name, j.me.role, j.me.menus])) return;
+        try { localStorage.setItem('mybase-me', JSON.stringify(j.me)); } catch (e) {}
+        location.reload();
+      }).catch(function () {});
+      if (OWNER) {
+        var al = $('accounts-link'); if (al) al.hidden = false;
+        drive('accounts').then(function (j) { acList = j.accounts || []; markPending(pendingCount()); }).catch(function () {});
+      }
+    })();
+  }
+
   /* ---------- 오늘의 문제 (기출정식 고2 문제편) ----------
      아침 작업이 그날 읽기 파일의 book 에 문항을 넣어요: { mode, stage, items, bonus, note }.
      문항은 { key, ch, n, label, page, slot, kind, answer, why, choices, words }. 지문은 책에 있고 앱에서는 번호만 눌러요.
@@ -2776,12 +2974,15 @@
      위젯 앱이 없으면 설치 파일(APK)을 받아요. 설치한 뒤 한 번 더 누르면 연결돼요. */
   (function () {
     var wl = document.getElementById('widget-link');
-    if (!wl || !driveOn || !/Android/i.test(navigator.userAgent)) return;
+    if (!wl || !driveOn || !OWNER || !/Android/i.test(navigator.userAgent)) return;
     var APK = 'https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk';
+    var wkey = DRIVE.key || '';
+    if (!wkey) drive('widgetKey').then(function (j) { wkey = j.key || ''; }).catch(function () {});
     wl.hidden = false;
     wl.addEventListener('click', function (e) {
       e.preventDefault();
-      location.href = 'intent://setup?u=' + encodeURIComponent(DRIVE.url) + '&k=' + encodeURIComponent(DRIVE.key) +
+      if (!wkey) { toast('잠깐만요, 위젯 열쇠를 받는 중이에요. 다시 눌러 주세요'); return; }
+      location.href = 'intent://setup?u=' + encodeURIComponent(DRIVE.url) + '&k=' + encodeURIComponent(wkey) +
         '#Intent;scheme=mybasewidget;package=io.github.jejubadang28.mybasewidget;S.browser_fallback_url=' + encodeURIComponent(APK) + ';end';
     });
   })();
@@ -2967,6 +3168,7 @@
         var valid = ['read', 'event'].indexOf(name) === -1 && Array.prototype.some.call(views, function (v) { return v.getAttribute('data-view') === name; });
         if (!valid) { viewName = (name === 'event-edit' || name === 'event-new') ? 'calendar' : 'home'; navName = viewName; }
       }
+      if (!viewAllowed(viewName)) { viewName = 'home'; navName = 'home'; dynTitle = null; }
       if (['drill', 'roots', 'test', 'book'].indexOf(viewName) !== -1) navName = 'reading';
       if (viewName !== 'read' && typeof hideWord === 'function') hideWord();
       closeMenus(); showBar();
