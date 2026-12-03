@@ -100,10 +100,14 @@ body.laser{cursor:none}
 .vglow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   border-radius:50%;background:radial-gradient(circle,rgba(11,110,96,.16) 0%,transparent 68%)}
 
-/* 표지를 넘길 때 만든 사람이 커지면서 사라져요 */
-#credit{transform-origin:0 50%;
-  transition:transform .58s var(--ease),opacity .46s var(--ease)}
-.slide.out #credit{transform:scale(1.9);opacity:0}
+/* 표지를 넘길 때 만든 사람이 화면을 가득 덮으며 커졌다가 사라져요 */
+#creditBig{font-family:"Gothic A1",sans-serif;font-weight:900;font-size:48px;
+  letter-spacing:-.02em;white-space:nowrap;transform-origin:50% 50%;
+  transition:transform .74s cubic-bezier(.32,0,.26,1),
+             opacity .46s ease-in .26s}
+#creditSub{margin-top:12px;font-size:25px;transition:opacity .26s linear}
+.slide.out #creditBig{transform:translate(574px,385px) scale(16);opacity:0}
+.slide.out #creditSub{opacity:0}
 
 /* ---- 사진 ---- */
 .ph{position:absolute;overflow:hidden;background:#E6E3DA}
@@ -286,6 +290,7 @@ body.study #stage{touch-action:auto}
 }
 @media (prefers-reduced-motion: reduce){
   .v3d{animation:none}
+  #creditBig,#creditSub{transition:none!important}
   .enter,.frag,.bfill,.odo i,.szbar{transition:none!important}
 }
 </style>
@@ -299,8 +304,8 @@ body.study #stage{touch-action:auto}
 <!-- 01 표지 ............................................................... -->
 <section class="slide active go" data-t="표지" data-out="credit">
   <div class="at enter" id="credit" style="left:120px;top:126px">
-    <div style="font-family:'Gothic A1',sans-serif;font-weight:900;font-size:48px;letter-spacing:-.02em">PPT 만든 사람 이현준</div>
-    <div class="cap" style="margin-top:12px;font-size:25px">자료조사 김영서 · 오루아</div>
+    <div id="creditBig">PPT 만든 사람 이현준</div>
+    <div id="creditSub" class="cap">자료조사 김영서 · 오루아</div>
   </div>
 
   <div class="at kick enter" style="left:120px;top:322px">질병 발견의 역사 · 인플루엔자</div>
@@ -929,7 +934,7 @@ function jump(n,atEnd){
   if(reduce){ to.classList.add('active','go'); settle(); onEnter(n); return; }
   busy=true;
   /* data-out 이 있는 장은 그 움직임을 먼저 보여 준 다음 넘어가요 */
-  const pre = (from!==to && from.dataset.out) ? 420 : 0;
+  const pre = (from!==to && from.dataset.out) ? 660 : 0;
   if(pre) from.classList.add('out');
   setTimeout(()=>{
     to.classList.add('active'); void to.offsetWidth; to.classList.add('go');
