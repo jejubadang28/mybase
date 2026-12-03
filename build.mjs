@@ -34,11 +34,7 @@ console.log(DRIVE_URL ? '구글 드라이브 연결: 켜짐' : '구글 드라이
 const CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 if (CLIENT_ID && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(CLIENT_ID)) stop('GOOGLE_CLIENT_ID 모양이 이상해요. 구글 클라우드에서 받은 "…apps.googleusercontent.com" 으로 끝나는 클라이언트 ID 를 넣어 주세요.');
 if (CLIENT_ID && !(DRIVE_URL && DRIVE_KEY)) stop('구글 로그인은 드라이브 연결(DRIVE_URL·DRIVE_KEY)이 있어야 해요.');
-const AUTH_MODE = !!CLIENT_ID;
-console.log(AUTH_MODE ? '들어오는 방법: 구글 로그인 (사이트 비밀번호 없음)' : '들어오는 방법: 사이트 비밀번호');
-const driveApp = !DRIVE_URL ? '' : AUTH_MODE
-  ? `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};\nwindow.AUTH = ${JSON.stringify({ clientId: CLIENT_ID })};\n`
-  : `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL, key: DRIVE_KEY })};\n`;
+let AUTH_MODE = !!CLIENT_ID;
 const drivePublic = DRIVE_URL ? `<script>window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};</script>\n` : '';
 
 // 앱에서 발표의 '공개하기'나 '지우기'를 누르면 드라이브 기록(data.json)의 siteDecks 에 적혀요.
@@ -94,6 +90,37 @@ try {
 } catch (e) { ttLive = null; }
 console.log(ttLive ? `나이스 시간표: ${Object.keys(ttLive.days || {}).length}일 치 (받은 때 ${ttLive.fetchedAt})` : '나이스 시간표: 없음 (기본 시간표만)');
 
+// ---------- 구글 로그인 준비: 드라이브 코드에 클라이언트 ID·잠긴 발표 열쇠·시간표를 올려요 ----------
+// 드라이브 코드가 아직 예전 버전이라 못 받으면, 아무도 못 들어오는 일이 없게 이번에는 비밀번호 방식으로 만들어요.
+if (AUTH_MODE) {
+  let ok = false, why = '';
+  try {
+    const salt = JSON.parse(read('.staticrypt.json')).salt;
+    const siteHash = await require('staticrypt/lib/cryptoEngine.js').hashPassword(password, salt);
+    const r = await fetch(DRIVE_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'ciPut', key: DRIVE_KEY, clientId: CLIENT_ID, siteHash, tt: ttLive }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const j = await r.json();
+    ok = !!(j && j.ok && j.auth === 'ready');
+    why = (j && j.error) || (j && j.ok ? '드라이브 코드가 예전 버전이에요' : '답이 없어요');
+  } catch (e) {
+    why = (e && e.message) || String(e);
+  }
+  if (ok) console.log('드라이브 코드가 구글 로그인을 받을 준비가 됐어요 (클라이언트 ID·잠긴 발표 열쇠·시간표를 올렸어요).');
+  else {
+    AUTH_MODE = false;
+    const msg = '구글 로그인을 켜지 못해서 이번에는 사이트 비밀번호 방식으로 만들어요: ' + why + '. 드라이브 코드를 새 버전으로 붙여 넣고 배포했는지 확인해 주세요.';
+    console.log(msg);
+    if (process.env.GITHUB_ACTIONS) console.log('::warning title=구글 로그인 꺼짐::' + msg);
+  }
+}
+console.log(AUTH_MODE ? '들어오는 방법: 구글 로그인 (사이트 비밀번호 없음)' : '들어오는 방법: 사이트 비밀번호');
+const driveApp = !DRIVE_URL ? '' : AUTH_MODE
+  ? `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};\nwindow.AUTH = ${JSON.stringify({ clientId: CLIENT_ID })};\n`
+  : `window.DRIVE = ${JSON.stringify({ url: DRIVE_URL, key: DRIVE_KEY })};\n`;
+
 // ---------- 자료 목록 읽기 (data.js) ----------
 const ctx = { window: {} };
 vm.createContext(ctx);
@@ -120,20 +147,6 @@ writeFileSync('.build/index.html', app);
 if (AUTH_MODE) {
   // 구글 로그인: 앱은 잠그지 않고 그대로 올려요. 대신 드라이브 코드가 계정마다 확인해요.
   writeFileSync('dist/index.html', app);
-  // 잠긴 발표를 앱에서 열 수 있게 잠금 열쇠(비밀번호를 여러 번 바꾼 값)와 나이스 시간표를 드라이브에 올려요.
-  try {
-    const salt = JSON.parse(read('.staticrypt.json')).salt;
-    const siteHash = await require('staticrypt/lib/cryptoEngine.js').hashPassword(password, salt);
-    const r = await fetch(DRIVE_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'ciPut', key: DRIVE_KEY, siteHash, tt: ttLive }),
-      signal: AbortSignal.timeout(30000),
-    });
-    const j = await r.json();
-    console.log(j && j.ok ? '드라이브에 잠긴 발표 열쇠와 시간표를 올렸어요.' : '드라이브에 올리지 못했어요: ' + ((j && j.error) || '답이 없어요') + ' (드라이브 코드를 새 버전으로 배포했는지 확인해 주세요)');
-  } catch (e) {
-    console.log('드라이브에 올리지 못했어요: ' + ((e && e.message) || e));
-  }
 } else {
 // ---------- 비밀번호로 잠그기 ----------
 execFileSync('npx', [

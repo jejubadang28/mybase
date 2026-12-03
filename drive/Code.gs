@@ -16,7 +16,8 @@
 // 그러려면 프로젝트 설정 → 스크립트 속성에 GITHUB_TOKEN (Actions 읽기·쓰기 권한만 준 GitHub 열쇠)을 넣어요.
 // 열쇠는 이 코드에 적지 말고 스크립트 속성에만 두세요. 없으면 예전처럼 다음에 사이트를 올릴 때 반영돼요.
 //
-// 구글 로그인(계정마다 다른 화면): CLIENT_ID 에 구글 클라우드에서 만든 'OAuth 클라이언트 ID'를 넣어요.
+// 구글 로그인(계정마다 다른 화면): 구글 클라우드에서 만든 'OAuth 클라이언트 ID'를 GitHub 의 Variables 에
+//   GOOGLE_CLIENT_ID 로 넣으면 사이트를 만들 때 여기로 보내 줘요(스크립트 속성 GOOGLE_CLIENT_ID). CLIENT_ID 에 직접 적어도 돼요.
 //   이 스크립트를 만든 구글 계정이 관리자(주인)예요. 다른 사람은 처음 로그인하면 '가입 신청'이 되고,
 //   주인이 사이트의 '계정 관리'에서 허락해야 들어올 수 있어요. 친구는 자기 메모·일정만 따로 저장해요.
 //   KEY 는 GitHub(사이트 만들기)와 위젯 앱만 써요. 사이트 화면에는 KEY 가 들어가지 않아요.
@@ -118,9 +119,12 @@ function route_(p) {
       // 사이트 만들기(GitHub)가 KEY 로 올려요: 잠긴 발표 열쇠, 나이스 시간표
       if (!p.key) return { ok: false, error: 'KEY 로만 할 수 있어요' };
       return withLock_(function () {
-        if (p.siteHash) PropertiesService.getScriptProperties().setProperty('siteHash', String(p.siteHash));
+        const props = PropertiesService.getScriptProperties();
+        if (p.clientId && /^[\w-]+\.apps\.googleusercontent\.com$/.test(String(p.clientId))) props.setProperty('GOOGLE_CLIENT_ID', String(p.clientId));
+        if (p.siteHash) props.setProperty('siteHash', String(p.siteHash));
         if (p.tt) writeText_(folder_('기록'), 'timetable-live.json', JSON.stringify(p.tt));
-        return { ok: true };
+        // 사이트 만들기가 '구글 로그인을 켜도 되는지' 보는 답이에요
+        return { ok: true, auth: (CLIENT_ID || props.getProperty('GOOGLE_CLIENT_ID')) ? 'ready' : 'no-client' };
       });
     case 'list': {
       if (who.role === 'owner') return { ok: true, items: list_(false), quota: quota_() };
