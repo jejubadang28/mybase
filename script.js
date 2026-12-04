@@ -1759,6 +1759,8 @@
       var fresh = [], meta = false;
       (res.days || []).forEach(function (d) {
         if (!d || !d.date || d.same) return;
+        if (d.bookImgKey && store.bookImgKey !== d.bookImgKey) { store.bookImgKey = d.bookImgKey; saveStore(); }
+        if (!Array.isArray(d.articles)) return;   // 열쇠만 담은 파일은 읽기 목록에 넣지 않아요
         c.days[d.date] = d; fresh.push(d.date);
         if (d.roots) { c.roots.en[d.date] = d.roots.en || null; c.roots.ko[d.date] = d.roots.ko || null; }
       });
@@ -2737,10 +2739,20 @@
   var BK_REASONS = ['단어 뜻', '흐름 방향', '바꿔 말하기', '시간'];
   function bkKey(it) { return it.key || (it.ch + '-' + it.n); }
   function bkMarks(date) { var m = marksFor(date, false); return (m && m.book) || {}; }
+  /* 가장 최근 읽기부터 봐요. book.paused 가 있으면(문제집 쉬는 중) 예전 문항도 띄우지 않아요. */
   function bookReading() {
-    var r = (readings || []).filter(function (x) { return x.book && Array.isArray(x.book.items) && x.book.items.length; })[0];
-    if (!r) return null;
-    return (parseYmd(ymd(new Date())) - parseYmd(r.date)) / 864e5 <= 3 ? r : null;
+    var list = readings || [];
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i], b = x.book;
+      if (b && b.paused) return null;
+      if (b && Array.isArray(b.items) && b.items.length) return (parseYmd(ymd(new Date())) - parseYmd(x.date)) / 864e5 <= 3 ? x : null;
+    }
+    return null;
+  }
+  function bookPaused() {
+    var list = readings || [];
+    for (var i = 0; i < list.length; i++) { var b = list[i].book; if (b) return !!b.paused; }
+    return false;
   }
   function bkState(r) {
     var bm = bkMarks(r.date), items = r.book.items;
@@ -2757,7 +2769,7 @@
     return (B.mode === 'review' ? '다시 풀 문제 ' : '오늘의 문제 ') + B.items.length + '개' + (pg ? ' · ' + pg : '');
   }
   function bkAfter() { if (document.body.getAttribute('data-view') === 'book') bkSummary(bookReading()); renderHomeStudy(); syncShade(); }
-  function bookItem(r, it, bonus) {
+  function bookItem(r, it, bonus, pic) {
     var key = bkKey(it), saved = bkMarks(r.date)[key] || null;
     var card = el('div', 'bk-item' + (bonus ? ' bonus' : ''));
     var head = el('div', 'bk-head');
@@ -2775,6 +2787,9 @@
       });
       card.appendChild(wd);
     }
+    // 문제 사진 (같은 지문을 쓰는 두 번째 문항은 위 사진을 보라고만 해요)
+    if (pic && pic.shared) card.appendChild(el('p', 'bk-shared', '위 지문을 보고 풀어요.'));
+    else if (pic && pic.files) card.appendChild(bkImages(pic.files, pic.key, pic.zoom));
     function rec(data) {
       var m = marksFor(r.date, true), prev = m.book[key] || {};
       m.book[key] = { label: it.label || key, status: data.status, picked: data.picked === undefined ? null : data.picked,
@@ -2783,7 +2798,9 @@
     }
     // 기출에 적용하기처럼 정답이 책에 있는 부분은 스스로 표시해요.
     if (it.kind === 'self' || !it.answer) {
-      card.appendChild(el('p', 'bk-self', it.note || '정답과 해설이 책에 있어요. 책으로 채점한 뒤 눌러 주세요.'));
+      card.appendChild(el('p', 'bk-self', pic && pic.files
+        ? '사진을 차례로 읽고 문제도 풀어 본 뒤 눌러 주세요. 정답과 해설도 사진 안에 있어요. 사진을 누르면 크게 보여요.'
+        : (it.note || '정답과 해설이 책에 있어요. 책으로 채점한 뒤 눌러 주세요.')));
       var row = el('div', 'bk-selfrow');
       [['done', '다 했어요'], ['hard', '어려웠어요']].forEach(function (p) {
         var b = el('button', 'chip-btn', p[1]); b.type = 'button';
@@ -2850,32 +2867,126 @@
   }
   function renderBook() {
     var box = $('bk-list'); if (!box) return;
-    box.textContent = ''; $('bk-more').textContent = '';
+    box.textContent = ''; $('bk-more').textContent = ''; bkTurn++;
     var r = bookReading(), B = r && r.book;
     $('bk-howto').hidden = !B;
     if (!B) {
       $('bk-kicker').textContent = ''; $('bk-h').textContent = '오늘의 문제'; $('bk-sub').textContent = '';
-      box.appendChild(el('p', 'muted center', '추천 문제가 아직 없어요. 평일 아침 읽기와 함께 골라 둬요.'));
+      box.appendChild(el('p', 'muted center', bookPaused()
+        ? '오늘의 문제는 잠시 쉬고 있어요. 다시 시작하면 아직 안 푼 문제부터 이어서 나와요.'
+        : '추천 문제가 아직 없어요. 평일 아침 읽기와 함께 골라 둬요.'));
       bkSummary(null); return;
     }
     $('bk-kicker').textContent = dayLabel(parseYmd(r.date)) + (B.stage ? ' · ' + B.stage : '');
     $('bk-h').textContent = B.mode === 'review' ? '다시 풀기' : '오늘의 문제';
     $('bk-sub').textContent = (B.book || '기출정식 고2 문제편') + ' · ' + B.items.length + '문항' + (bkPages(B.items) ? ' · ' + bkPages(B.items) : '');
-    if (B.note) box.appendChild(el('p', 'bk-note', B.note));
-    B.items.forEach(function (it) { box.appendChild(bookItem(r, it, false)); });
-    if (Array.isArray(B.bonus) && B.bonus.length) {
-      var bm = bkMarks(r.date), started = B.bonus.some(function (it) { return bm[bkKey(it)]; });
-      var bx = el('div', 'bk-bonus'); bx.hidden = !started;
-      bx.appendChild(el('h2', 'sec-h', '한 문제 더'));
-      B.bonus.forEach(function (it) { bx.appendChild(bookItem(r, it, true)); });
-      box.appendChild(bx);
-      if (!started) {
-        var more = el('button', 'btn outline', '한 문제 더 풀기 (선택)'); more.type = 'button';
-        more.addEventListener('click', function () { bx.hidden = false; more.remove(); bx.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); });
-        $('bk-more').appendChild(more);
+    var k = bkImgKey(r), turn = ++bkTurn;
+    box.appendChild(el('p', 'muted center bk-wait', '문제를 준비하는 중…'));
+    (k && window.crypto && crypto.subtle ? bkManifest() : Promise.resolve(null)).then(function (man) {
+      if (turn !== bkTurn) return;
+      box.textContent = '';
+      var last = '';
+      function picFor(it) {
+        var files = man && man.items && man.items[bkKey(it)];
+        if (!files || !files.length) return null;
+        var sig = files.join('|'), shared = sig === last; last = sig;
+        return { files: files, key: k, zoom: man.zoom || [], shared: shared };
       }
+      $('bk-howto').textContent = man ? '문제를 보고 답을 누르면 바로 정답과 한 줄 해설이 나와요. 사진을 누르면 크게 보여요.'
+        : '책으로 풀고, 고른 번호만 눌러요. 바로 정답과 한 줄 해설이 나와요.';
+      if (B.note) box.appendChild(el('p', 'bk-note', B.note));
+      B.items.forEach(function (it) { box.appendChild(bookItem(r, it, false, picFor(it))); });
+      if (Array.isArray(B.bonus) && B.bonus.length) {
+        var bm = bkMarks(r.date), started = B.bonus.some(function (it) { return bm[bkKey(it)]; });
+        var bx = el('div', 'bk-bonus'); bx.hidden = !started;
+        bx.appendChild(el('h2', 'sec-h', '한 문제 더'));
+        last = '';
+        B.bonus.forEach(function (it) { bx.appendChild(bookItem(r, it, true, picFor(it))); });
+        box.appendChild(bx);
+        if (!started) {
+          var more = el('button', 'btn outline', '한 문제 더 풀기 (선택)'); more.type = 'button';
+          more.addEventListener('click', function () { bx.hidden = false; more.remove(); bx.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); });
+          $('bk-more').appendChild(more);
+        }
+      }
+      bkSummary(r);
+    });
+  }
+
+  /* 문제 사진: 저장소 book/ 폴더의 사진은 잠겨 있어요(AES-GCM). 열쇠는 아침 읽기 파일의 book.imgKey 로 오고,
+     한 번 받으면 store.bookImgKey 에 보관해요(드라이브로 같이 올라가요). */
+  var bkTurn = 0, bkMan = null, bkManP = null, bkKeyP = null, bkKeyRaw = '', bkUrls = {};
+  function bkImgKey(r) {
+    var k = r && r.book && r.book.imgKey;
+    if (k && store.bookImgKey !== k) { store.bookImgKey = k; saveStore(); }
+    return k || store.bookImgKey || '';
+  }
+  function bkManifest() {
+    if (bkMan) return Promise.resolve(bkMan);
+    if (!bkManP) {
+      bkManP = fetch('book/index.json', { cache: 'no-cache' })
+        .then(function (res) { if (!res.ok) throw new Error('목록 없음'); return res.json(); })
+        .then(function (j) { bkMan = j; return j; })
+        .catch(function () { bkManP = null; return null; });
     }
-    bkSummary(r);
+    return bkManP;
+  }
+  function bkBytes(b64) {
+    b64 = String(b64).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bkCryptoKey(k) {
+    if (!bkKeyP || bkKeyRaw !== k) { bkKeyRaw = k; bkKeyP = crypto.subtle.importKey('raw', bkBytes(k), 'AES-GCM', false, ['decrypt']); }
+    return bkKeyP;
+  }
+  function bkImage(file, k) {
+    if (bkUrls[file]) return Promise.resolve(bkUrls[file]);
+    return Promise.all([
+      fetch('book/' + file).then(function (res) { if (!res.ok) throw new Error('사진 없음'); return res.arrayBuffer(); }),
+      bkCryptoKey(k)
+    ]).then(function (x) {
+      var buf = new Uint8Array(x[0]);
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, x[1], buf.slice(12));
+    }).then(function (plain) {
+      var url = URL.createObjectURL(new Blob([plain], { type: (bkMan && bkMan.type) || 'image/webp' }));
+      bkUrls[file] = url;
+      return url;
+    });
+  }
+  function bkImages(files, k, zoom) {
+    var box = el('div', 'bk-imgs');
+    files.forEach(function (f, i) {
+      var fig = el('button', 'bk-img' + (zoom.indexOf(f) !== -1 ? ' page' : '')); fig.type = 'button';
+      fig.setAttribute('aria-label', '문제 사진 ' + (i + 1) + ' 크게 보기');
+      var ph = el('span', 'bk-ph', '문제 사진 불러오는 중…'); fig.appendChild(ph);
+      box.appendChild(fig);
+      bkImage(f, k).then(function (url) {
+        var img = new Image(); img.alt = '문제 사진 ' + (i + 1); img.decoding = 'async'; img.src = url;
+        fig.textContent = ''; fig.appendChild(img);
+        fig.addEventListener('click', function () { bkZoom(url); });
+      }).catch(function () { ph.textContent = '사진을 열지 못했어요. 인터넷을 확인하거나 책으로 풀어 주세요.'; fig.disabled = true; });
+    });
+    return box;
+  }
+  function bkZoom(url) {
+    var ov = el('div', 'bk-zoom'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '문제 크게 보기');
+    var bar = el('div', 'bk-zoom-bar');
+    var size = el('button', 'text-btn', '더 크게'); size.type = 'button';
+    var close = el('button', 'text-btn', '닫기'); close.type = 'button';
+    bar.appendChild(size); bar.appendChild(close);
+    var sc = el('div', 'bk-zoom-sc'), img = new Image(); img.src = url; img.alt = '문제 사진'; sc.appendChild(img);
+    ov.appendChild(bar); ov.appendChild(sc);
+    var big = false;
+    size.addEventListener('click', function () { big = !big; ov.classList.toggle('big', big); size.textContent = big ? '화면에 맞추기' : '더 크게'; });
+    function onKey(e) { if (e.key === 'Escape') done(); }
+    function done() { ov.remove(); document.removeEventListener('keydown', onKey); }
+    close.addEventListener('click', done);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    close.focus();
   }
 
   /* ---------- 홈: 오늘의 문제 메모, 오늘의 단어 메모, 오늘의 우리말 카드 ---------- */

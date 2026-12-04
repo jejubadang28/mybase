@@ -177,6 +177,7 @@ console.log(`공개 자료실: 파일 ${pub.files.length}개, 발표 ${pub.decks
 // ---------- 나머지 파일 ----------
 for (const f of ['style.css', 'script.js', 'manifest.json', 'sw.js']) cpSync(f, `dist/${f}`);
 cpSync('icons', 'dist/icons', { recursive: true });
+if (existsSync('book')) cpSync('book', 'dist/book', { recursive: true });   // 문제편 사진(잠금, 열쇠는 드라이브 쪽에만)
 
 // ---------- 발표 (slides 폴더) ----------
 if (existsSync('slides')) {
