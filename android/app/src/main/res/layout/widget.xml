@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             android:text="MY BASE"
             android:textColor="@color/w_brand"
-            android:textSize="28sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
@@ -32,7 +32,7 @@
             android:layout_marginStart="1dp"
             android:text="•"
             android:textColor="@color/w_accent"
-            android:textSize="28sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
@@ -44,7 +44,7 @@
             android:gravity="end"
             android:maxLines="1"
             android:textColor="@color/w_muted"
-            android:textSize="22sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/refresh"
@@ -54,7 +54,7 @@
             android:paddingEnd="4dp"
             android:text="↻"
             android:textColor="@color/w_muted"
-            android:textSize="36sp" />
+            android:textSize="28sp" />
     </LinearLayout>
 
     <ListView
@@ -76,7 +76,7 @@
         android:padding="12dp"
         android:text="↻ 를 눌러 새로 고쳐 주세요"
         android:textColor="@color/w_muted"
-        android:textSize="24sp" />
+        android:textSize="18sp" />
 
     <TextView
         android:id="@+id/status"
@@ -87,5 +87,5 @@
         android:paddingStart="4dp"
         android:paddingEnd="4dp"
         android:textColor="@color/w_faint"
-        android:textSize="18sp" />
+        android:textSize="14sp" />
 </LinearLayout>
