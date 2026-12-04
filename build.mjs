@@ -29,12 +29,13 @@ if (DRIVE_URL && !/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\
 if (DRIVE_URL && DRIVE_KEY.length < 16) stop('DRIVE_KEY 가 없거나 16자보다 짧아요. 드라이브 코드 맨 위 KEY 와 같은 값을 넣어 주세요.');
 if (!DRIVE_URL && DRIVE_KEY) stop('DRIVE_KEY 만 있고 DRIVE_URL 이 없어요. 웹 앱 주소를 DRIVE_URL 로 넣어 주세요.');
 console.log(DRIVE_URL ? '구글 드라이브 연결: 켜짐' : '구글 드라이브 연결: 없음 (이 기기에만 저장)');
-// 구글 로그인: GitHub 의 Variables 에 GOOGLE_CLIENT_ID 를 넣으면 사이트 비밀번호 대신 구글 계정으로 들어와요.
+// 구글 로그인: login.json 의 googleClientId(또는 GitHub Variables 의 GOOGLE_CLIENT_ID)가 있으면 사이트 비밀번호 대신 구글 계정으로 들어와요.
 // 이때 사이트 화면에는 드라이브 KEY 를 넣지 않고(세션으로 확인), 나이스 시간표도 드라이브에만 올려요.
-const CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const loginConf = existsSync('login.json') ? JSON.parse(readFileSync('login.json', 'utf8')) : {};
+const CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || loginConf.googleClientId || '').trim();
 if (CLIENT_ID && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(CLIENT_ID)) stop('GOOGLE_CLIENT_ID 모양이 이상해요. 구글 클라우드에서 받은 "…apps.googleusercontent.com" 으로 끝나는 클라이언트 ID 를 넣어 주세요.');
-if (CLIENT_ID && !(DRIVE_URL && DRIVE_KEY)) stop('구글 로그인은 드라이브 연결(DRIVE_URL·DRIVE_KEY)이 있어야 해요.');
 let AUTH_MODE = !!CLIENT_ID;
+if (AUTH_MODE && !(DRIVE_URL && DRIVE_KEY)) { AUTH_MODE = false; console.log('구글 로그인은 드라이브 연결(DRIVE_URL·DRIVE_KEY)이 있어야 해서 이번에는 비밀번호 방식으로 만들어요.'); }
 const drivePublic = DRIVE_URL ? `<script>window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};</script>\n` : '';
 
 // 앱에서 발표의 '공개하기'나 '지우기'를 누르면 드라이브 기록(data.json)의 siteDecks 에 적혀요.

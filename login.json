@@ -1,0 +1,4 @@
+{
+  "about": "구글 로그인 스위치. googleClientId 가 있으면 사이트 비밀번호 대신 구글 로그인으로 만들어요(드라이브 코드가 준비됐을 때만). 비우면 비밀번호 방식. 클라이언트 ID 는 원래 화면에 보이는 공개값이에요. 클라이언트 보안 비밀번호는 절대 여기 넣지 않아요.",
+  "googleClientId": "162822965082-0cfu03ipnkvmfhivm3bt1pe87dvcob86.apps.googleusercontent.com"
+}
