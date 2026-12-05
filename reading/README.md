@@ -69,12 +69,13 @@ reading/
 
 **오늘의 문제 (`book`)**
 
-`{ "mode": "new" | "review", "stage": "어휘·요약·장문", "book": "기출정식 고2 문제편", "note": "", "items": [문항…], "bonus": [문항…] }`
+`{ "mode": "new" | "review", "stage": "어휘·요약·장문", "book": "기출정식 고2 문제편", "imgKey": "…", "note": "", "items": [문항…], "bonus": [문항…], "more": [{ "day": 5, "stage": "어휘·요약·장문", "items": [문항…] }, …], "write": {…} }`
 - 문항: `{ "key": "3-01", "ch": 3, "n": "01", "label": "3장 01번", "page": 46, "slot": 30, "kind": "choice" | "self", "answer": "③", "why": "한 줄 해설", "choices": "(7장만) 보기 글", "words": [{ "w": "empathy", "ko": "공감" }] }`
 - 지문은 책에 있어요. 앱에서는 ①~⑤만 누르고, 바로 정답과 `why` 가 나와요. 틀리면 이유(단어 뜻, 흐름 방향, 바꿔 말하기, 시간)를 하나 골라요.
 - `kind: "self"` 는 "기출에 적용하기"처럼 정답이 책에 있는 부분이에요. "다 했어요 / 어려웠어요"만 눌러요.
-- `bonus` 는 "한 문제 더(선택)"예요.
-- 홈 메모와 알림창에 "📒 오늘의 문제 2개 · 46·153쪽"이 다 풀 때까지 떠 있어요.
+- **더 풀기**: `bonus`(다음 묶음)와 `more`(그다음 묶음들)를 "더 풀기" 버튼을 누를 때마다 한 묶음씩 열어요. `more` 문항에는 `words` 가 없어도 돼요. 푼 묶음은 다음 날 아침 진도 정리에서 next 를 그만큼 넘겨요.
+- **주제문 요약 서술형 (`write`)**: 하루 한 지문. `{ "key": "3-01", "label": "3장 01번", "words": [{ "w": "empathy", "ko": "공감" }, …4~5개], "min": 12, "max": 20, "model": "모범 요약문(직접 쓴 문장)", "ko": "주제 한 줄(한국어)" }`. 학생은 핵심 어휘를 모두 넣어 한 문장으로 영작하고, 제출하면 자동 점검(핵심 어휘·단어 수·한 문장·대문자)과 모범 답안이 나와요. 지문 글자는 넣지 않아요.
+- 홈 메모와 알림창에 "📒 오늘의 문제 2개 · 46·153쪽"이 다 풀고 영작할 때까지 떠 있어요.
 
 **떠올리기 (`recall` 안)**
 
@@ -122,7 +123,8 @@ reading/
 | `unknown`, `quiz`, `keyq`, `recall` | readmarks 문서와 같아요. status 는 `correct`, `wrong`, `unknown`(모르겠어요) | `readmarks/<날짜>` |
 | `roots.en`, `roots.ko` | `{ "q1": { "status", "picked" } }`. status 에 `unsure`(맞혔지만 헷갈려요)도 있어요 | `marks/<날짜>`, `hmarks/<날짜>` 의 `results` |
 | `test` | `{ "items": { "t1": { "section", "status", "picked" 또는 "typed" } }, "summary" }` | `testmarks/<날짜>` |
-| `book` | `{ "3-01": { "label", "status", "picked", "reason", "bonus", "at" } }`. status 는 `correct`, `wrong`, `unknown`, 스스로 표시한 `done`, `hard`. reason 은 틀린 이유 | `bookplan/main` (진도와 틀린 문항) |
+| `book` | `{ "3-01": { "label", "status", "picked", "reason", "bonus", "at" } }`. status 는 `correct`, `wrong`, `unknown`, 스스로 표시한 `done`, `hard`. reason 은 틀린 이유. 더 풀기로 푼 문항도 같은 모양(`bonus: true`) | `bookplan/main` (진도와 틀린 문항) |
+| `write` | 주제문 요약 서술형 `{ "key", "label", "text"(학생이 쓴 문장), "check": { "used": "4/4", "n": 15, "one": true }, "self": "good" \| "close" \| "retry" \| null, "tries", "at" }` | `bookwrite/main` 의 `answers` (채팅 점검 때 첨삭을 함께 적어요) |
 | `result`, `doneAt`, `gloss`, `at` | 사이트 안에서만 써요 | 옮기지 않아요 |
 
 ## 6. 지금 아침 읽기 자료에서 옮길 때

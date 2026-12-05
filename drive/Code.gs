@@ -21,6 +21,10 @@
 //   이 스크립트를 만든 구글 계정이 관리자(주인)예요. 다른 사람은 처음 로그인하면 '가입 신청'이 되고,
 //   주인이 사이트의 '계정 관리'에서 허락해야 들어올 수 있어요. 친구는 자기 메모·일정만 따로 저장해요.
 //   KEY 는 GitHub(사이트 만들기)와 위젯 앱만 써요. 사이트 화면에는 KEY 가 들어가지 않아요.
+//   친구의 자료실·발표 권한은 계정마다 '공개만 보기 / 비공개까지 보기 / 올리기까지' 중 하나예요(지우기·공개 바꾸기는 주인만).
+//
+// 캘린더의 학교 시간표(계정마다 자기 학교): 프로젝트 설정 → 스크립트 속성에 NEIS_KEY (나이스 교육정보 개방 포털 인증키)를 넣어요.
+//   GitHub 의 NEIS_KEY 와 같은 값이에요. 코드에는 적지 마세요.
 const KEY = '';
 const CLIENT_ID = '';
 const REPO = 'jejubadang28/mybase';
@@ -31,6 +35,8 @@ const MARKS = 'MY BASE 읽기 기록';
 const INBOX = '받은 파일';
 const INBOX_MAX_BYTES = 20 * 1024 * 1024;   // 받는 파일 하나의 최대 크기
 const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 파일 수 (장난 막기)
+const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
+const CODE_VERSION = 4;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
 
 // 처음 한 번 ▶ 실행: 폴더를 만들고 드라이브 권한을 받아요.
 function setup() {
@@ -89,9 +95,9 @@ function route_(p) {
 
   switch (action) {
     case 'ping':
-      return { ok: true };
+      return { ok: true, v: CODE_VERSION };
     case 'me':
-      return { ok: true, me: me_(who.email) };
+      return { ok: true, me: me_(who.email), v: CODE_VERSION };
     case 'logout':
       return withLock_(function () {
         const ss = sessions_();
@@ -121,13 +127,22 @@ function route_(p) {
     case 'widgetKey':
       return { ok: true, key: KEY };
     case 'siteKey': {
+      if (who.role !== 'owner' && who.level === 'public') return { ok: false, error: '잠긴 발표는 열 수 없는 계정이에요' };
       const h = PropertiesService.getScriptProperties().getProperty('siteHash');
       return h ? { ok: true, hash: h } : { ok: false, error: '잠긴 발표 열쇠가 아직 없어요. 사이트를 한 번 다시 올려 주세요.' };
     }
     case 'tt': {
+      // 계정마다 고른 학교가 있으면 그 학교 시간표를 나이스에서 받아요(사이트는 school 을 같이 보내요, 위젯은 저장 파일에서 찾아요)
+      const sc = Object.prototype.hasOwnProperty.call(p, 'school') ? cleanSchool_(p.school) : schoolOf_(who);
+      if (sc) return { ok: true, tt: schoolTt_(sc), school: sc, v: CODE_VERSION };
+      if (who.role !== 'owner') return { ok: true, tt: null, needSchool: true, v: CODE_VERSION };
       const f = findFile_(folder_('기록'), 'timetable-live.json');
-      return { ok: true, tt: f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : null };
+      return { ok: true, tt: f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : null, v: CODE_VERSION };
     }
+    case 'schoolFind':
+      return { ok: true, schools: schoolFind_(p.q) };
+    case 'schoolClasses':
+      return { ok: true, classes: schoolClasses_(p) };
     case 'ciPut':
       // 사이트 만들기(GitHub)가 KEY 로 올려요: 잠긴 발표 열쇠, 나이스 시간표
       if (!p.key) return { ok: false, error: 'KEY 로만 할 수 있어요' };
@@ -141,20 +156,33 @@ function route_(p) {
       });
     case 'list': {
       if (who.role === 'owner') return { ok: true, items: list_(false), quota: quota_() };
-      // 친구: 허락받은 메뉴의 것만, 자료실은 공개한 파일만
-      return { ok: true, items: list_(false).filter(function (it) {
-        if (it.kind === 'decks') return who.menus.indexOf('slides') !== -1;
-        if (it.kind === 'files') return who.menus.indexOf('files') !== -1 && it.public;
+      // 친구: 허락받은 메뉴의 것만. '공개만 보기'면 공개한 것만, 그 위 단계면 비공개도
+      const every = who.level !== 'public';
+      return { ok: true, level: who.level, items: list_(false).filter(function (it) {
+        if (it.kind === 'decks') return who.menus.indexOf('slides') !== -1 && (every || it.public);
+        if (it.kind === 'files') return who.menus.indexOf('files') !== -1 && (every || it.public);
         return false;
       }) };
     }
     case 'get': {
       const f = mine_(p.id);
-      if (who.role !== 'owner' && kindOf_(f) !== 'decks') return { ok: false, error: '이 계정에서는 열 수 없는 파일이에요' };
+      if (who.role !== 'owner' && !friendMay_(who, f)) return { ok: false, error: '이 계정에서는 열 수 없는 파일이에요' };
       return { ok: true, name: f.getName(), text: f.getBlob().getDataAsString('UTF-8') };
     }
+    case 'fetch': {
+      // 파일 내용을 그대로(base64) 돌려줘요. 친구가 비공개 파일을 열 때 써요(드라이브 링크는 주인만 열려서)
+      const f = mine_(p.id);
+      if (who.role !== 'owner' && !friendMay_(who, f)) return { ok: false, error: '이 계정에서는 열 수 없는 파일이에요' };
+      if (f.getSize() > FETCH_MAX) return { ok: false, error: '파일이 너무 커서 여기서는 열 수 없어요 (25MB까지)' };
+      const b = f.getBlob();
+      return { ok: true, name: f.getName(), mime: b.getContentType() || 'application/octet-stream', data: Utilities.base64Encode(b.getBytes()) };
+    }
     case 'upload':
-      return withLock_(function () { return upload_(p); });
+      if (who.role !== 'owner') {
+        if (who.level !== 'upload') return { ok: false, error: '이 계정은 올리기 권한이 없어요' };
+        if (who.menus.indexOf(p.kind === 'decks' ? 'slides' : 'files') === -1) return { ok: false, error: '이 계정에서는 쓸 수 없는 기능이에요' };
+      }
+      return withLock_(function () { return upload_(p, who); });
     case 'inboxInfo':
       return { ok: true, token: inboxToken_(), public: inboxPublic_() };
     case 'inboxReset':
@@ -261,9 +289,20 @@ function testRebuild() {
 const FRIEND_CAN = {
   ping: true, me: true, logout: true, load: true, save: true, shared: true,
   readings: 'reading',
-  list: ['files', 'slides'], get: 'slides', siteKey: 'slides',
-  tt: 'calendar'
+  list: ['files', 'slides'], get: ['files', 'slides'], fetch: ['files', 'slides'], upload: ['files', 'slides'], siteKey: 'slides',
+  tt: 'calendar', schoolFind: 'calendar', schoolClasses: 'calendar'
 };
+// 자료실·발표 권한 단계: 공개만 보기 / 비공개까지 보기 / 올리기까지 (지우기·공개 바꾸기는 주인만)
+const LEVELS = ['public', 'all', 'upload'];
+function levelOf_(a) { return LEVELS.indexOf(a && a.level) !== -1 ? a.level : 'public'; }
+
+// 친구가 이 파일을 볼 수 있는지: 그 메뉴를 허락받았고, 공개 파일이거나 '비공개까지 보기' 이상
+function friendMay_(who, f) {
+  const k = kindOf_(f);
+  if (k === 'inbox') return false;
+  if (who.menus.indexOf(k === 'decks' ? 'slides' : 'files') === -1) return false;
+  return who.level !== 'public' || isPublic_(f);
+}
 const MENUS = ['calendar', 'reading', 'files', 'slides', 'diary', 'plan'];
 const NEW_MENUS = ['calendar', 'diary', 'plan'];   // 처음 허락할 때 켜 두는 메뉴
 const SESSION_DAYS = 60;
@@ -305,13 +344,13 @@ function auth_(p) {
   if (s.e === owner) return { role: 'owner', email: owner, menus: MENUS.slice() };
   const a = accounts_()[s.e];
   if (!a || a.status !== 'ok') return null;
-  return { role: 'friend', email: s.e, menus: cleanMenus_(a.menus) };
+  return { role: 'friend', email: s.e, name: a.name || s.e.split('@')[0], menus: cleanMenus_(a.menus), level: levelOf_(a) };
 }
 
 function me_(email) {
   const owner = ownerEmail_(), a = accounts_()[email] || {};
-  if (email === owner) return { email: email, name: a.name || '주인', role: 'owner', menus: MENUS.slice() };
-  return { email: email, name: a.name || email.split('@')[0], role: 'friend', menus: cleanMenus_(a.menus) };
+  if (email === owner) return { email: email, name: a.name || '주인', role: 'owner', menus: MENUS.slice(), level: 'upload' };
+  return { email: email, name: a.name || email.split('@')[0], role: 'friend', menus: cleanMenus_(a.menus), level: levelOf_(a) };
 }
 
 function dataName_(who) {
@@ -353,7 +392,7 @@ function accountList_() {
   const accs = accounts_();
   return Object.keys(accs).map(function (e) {
     const a = accs[e];
-    return { email: e, name: a.name || '', status: a.status || 'pending', menus: cleanMenus_(a.menus), created: a.created || 0, last: a.last || 0 };
+    return { email: e, name: a.name || '', status: a.status || 'pending', menus: cleanMenus_(a.menus), level: levelOf_(a), created: a.created || 0, last: a.last || 0 };
   }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || y.created - x.created; });
 }
 
@@ -365,6 +404,7 @@ function accountSave_(p) {
   if (typeof p.name === 'string' && p.name.trim()) a.name = clean_(p.name, 30);
   if (['ok', 'pending', 'blocked'].indexOf(p.status) !== -1) a.status = p.status;
   if (Array.isArray(p.menus)) a.menus = cleanMenus_(p.menus);
+  if (LEVELS.indexOf(p.level) !== -1) a.level = p.level;
   saveAccounts_(accs);
   if (a.status !== 'ok') {
     // 막거나 다시 신청 상태로 돌리면 그 계정의 세션을 모두 끊어요
@@ -484,13 +524,15 @@ function mine_(id) {
 }
 
 function item_(f, kind) {
-  let from = '', note = '';
-  if (kind === 'inbox') {
-    try { const d = JSON.parse(f.getDescription() || '{}'); from = d.from || ''; note = d.note || ''; } catch (e) {}
-  }
+  let from = '', note = '', by = '';
+  try {
+    const d = JSON.parse(f.getDescription() || '{}');
+    if (kind === 'inbox') { from = d.from || ''; note = d.note || ''; } else by = d.by || '';
+  } catch (e) {}
   return {
     from: from,
     note: note,
+    by: by,
     id: f.getId(),
     name: f.getName(),
     mime: f.getMimeType(),
@@ -517,14 +559,17 @@ function list_(onlyPublic) {
   return out;
 }
 
-function upload_(p) {
+function upload_(p, who) {
   const bytes = Utilities.base64Decode(String(p.data || ''));
   if (!bytes.length) return { ok: false, error: '빈 파일이에요' };
   if (bytes.length > MAX_BYTES) return { ok: false, error: '파일이 너무 커요' };
   const kind = p.kind === 'decks' ? 'decks' : 'files';
   const blob = Utilities.newBlob(bytes, String(p.mime || 'application/octet-stream'), String(p.name || '이름 없는 파일'));
   const f = folder_(kind === 'decks' ? '발표' : '자료실').createFile(blob);
-  if (p.public) share_(f, true);
+  if (who && who.role !== 'owner') {
+    // 친구가 올린 파일: 누가 올렸는지 적어 두고, 공개는 주인만 바꿔요
+    f.setDescription(JSON.stringify({ by: clean_(who.name || who.email, 30), byEmail: who.email, at: Date.now() }));
+  } else if (p.public) share_(f, true);
   return { ok: true, item: item_(f, kind) };
 }
 
@@ -575,6 +620,123 @@ function inbox_(p) {
   if (inboxPublic_()) share_(f, true);
   cache.put('inboxCount', String(count + 1), 3600);
   return { ok: true, public: inboxPublic_() };
+}
+
+// ===== 학교 시간표 (나이스 교육정보 개방 포털) =====
+// 계정마다 자기 학교·학년·반을 고르면(저장 파일의 school) 그 반 시간표를 받아요. 인증키는 스크립트 속성 NEIS_KEY.
+function neis_(path, params) {
+  const key = String(PropertiesService.getScriptProperties().getProperty('NEIS_KEY') || '').trim();
+  if (!key) throw new Error('나이스 인증키가 아직 없어요. Apps Script 프로젝트 설정 → 스크립트 속성에 NEIS_KEY 를 넣어 주세요.');
+  const q = Object.assign({ KEY: key, Type: 'json', pIndex: 1, pSize: 1000 }, params);
+  const url = 'https://open.neis.go.kr/hub/' + path + '?' + Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&');
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('나이스에 연결하지 못했어요 (' + res.getResponseCode() + ')');
+  const data = JSON.parse(res.getContentText());
+  if (!data[path]) {
+    const r = data.RESULT || {};
+    if (r.CODE === 'INFO-200') return [];
+    throw new Error('나이스 답: ' + (r.MESSAGE || r.CODE || '알 수 없는 오류'));
+  }
+  return (data[path][1] && data[path][1].row) || [];
+}
+
+function cleanSchool_(s) {
+  if (!s || typeof s !== 'object') return null;
+  const office = String(s.office || ''), code = String(s.code || '');
+  const grade = String(s.grade || ''), cls = String(s.cls || '');
+  if (!/^[A-Z]\d{2}$/.test(office) || !/^\d{7}$/.test(code) || !/^\d{1,2}$/.test(grade) || !/^[\w가-힣-]{1,10}$/.test(cls)) return null;
+  return { name: clean_(s.name, 40), office: office, code: code, kind: clean_(s.kind, 20), grade: grade, cls: cls };
+}
+
+// 그 계정의 저장 파일에 적힌 학교 (위젯처럼 school 을 보내지 않을 때)
+function schoolOf_(who) {
+  const f = findFile_(folder_('기록'), dataName_(who));
+  if (!f) return null;
+  try { return cleanSchool_((JSON.parse(f.getBlob().getDataAsString('UTF-8')) || {}).school); } catch (e) { return null; }
+}
+
+function schoolFind_(q) {
+  q = String(q || '').replace(/\s+/g, '').slice(0, 30);
+  if (q.length < 2) throw new Error('학교 이름을 두 글자 이상 적어 주세요');
+  return neis_('schoolInfo', { SCHUL_NM: q }).slice(0, 30).map(function (r) {
+    return {
+      name: r.SCHUL_NM, office: r.ATPT_OFCDC_SC_CODE, code: r.SD_SCHUL_CODE, kind: r.SCHUL_KND_SC_NM || '',
+      place: r.LCTN_SC_NM || '', addr: String(r.ORG_RDNMA || '').split(' ').slice(0, 3).join(' ')
+    };
+  });
+}
+
+function schoolYear_() {
+  const ym = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM').split('-');
+  return Number(ym[1]) >= 3 ? Number(ym[0]) : Number(ym[0]) - 1;
+}
+
+// 학년별 반 목록 { "1": ["1","2",…], … }
+function schoolClasses_(p) {
+  const sc = cleanSchool_({ office: p.office, code: p.code, grade: '1', cls: '1' });
+  if (!sc) throw new Error('학교 정보가 이상해요');
+  const cache = CacheService.getScriptCache(), ck = 'cls:' + sc.office + sc.code;
+  const hit = cache.get(ck);
+  if (hit) return JSON.parse(hit);
+  let y = schoolYear_(), rows = neis_('classInfo', { ATPT_OFCDC_SC_CODE: sc.office, SD_SCHUL_CODE: sc.code, AY: y });
+  if (!rows.length) rows = neis_('classInfo', { ATPT_OFCDC_SC_CODE: sc.office, SD_SCHUL_CODE: sc.code, AY: y - 1 });
+  const out = {};
+  rows.forEach(function (r) {
+    const g = String(r.GRADE || ''), c = String(r.CLASS_NM || '');
+    if (!g || !c) return;
+    (out[g] = out[g] || []).indexOf(c) === -1 && out[g].push(c);
+  });
+  Object.keys(out).forEach(function (g) { out[g].sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0) || (a < b ? -1 : 1); }); });
+  cache.put(ck, JSON.stringify(out), 21600);
+  return out;
+}
+
+// 지난 2주 ~ 다음 주 시간표. 모양은 사이트 만들기(tools/neis.py)의 timetable-live.json 과 같아요.
+function schoolTt_(sc) {
+  const DAY = 864e5, now = new Date();
+  const dow = Number(Utilities.formatDate(now, 'Asia/Seoul', 'u'));   // 1=월 … 7=일
+  let monday = now.getTime() - (dow - 1) * DAY;
+  if (dow >= 6) monday += 7 * DAY;   // 토·일이면 다가오는 주를 '이번 주'로 봐요
+  const ymd = function (ms, f) { return Utilities.formatDate(new Date(ms), 'Asia/Seoul', f || 'yyyy-MM-dd'); };
+  const start = monday - 14 * DAY, end = monday + 11 * DAY;
+  const cache = CacheService.getScriptCache(), ck = 'tt:' + [sc.office, sc.code, sc.grade, sc.cls, ymd(start, 'yyyyMMdd')].join(':');
+  const hit = cache.get(ck);
+  if (hit) return JSON.parse(hit);
+  const path = sc.kind.indexOf('초등') !== -1 ? 'elsTimetable' : sc.kind.indexOf('중학') !== -1 ? 'misTimetable' : 'hisTimetable';
+  const rows = neis_(path, {
+    ATPT_OFCDC_SC_CODE: sc.office, SD_SCHUL_CODE: sc.code, GRADE: sc.grade, CLASS_NM: sc.cls,
+    TI_FROM_YMD: ymd(start, 'yyyyMMdd'), TI_TO_YMD: ymd(end, 'yyyyMMdd')
+  });
+  const days = {};
+  rows.forEach(function (r) {
+    const d = String(r.ALL_TI_YMD || ''), per = Number(r.PERIO || 0), subj = String(r.ITRT_CNTNT || '').replace(/^-/, '').trim();
+    if (d.length !== 8 || per < 1 || per > 12) return;
+    const key = d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6);
+    const wd = new Date(key + 'T12:00:00+09:00').getUTCDay();
+    if (wd === 0 || wd === 6) return;
+    (days[key] = days[key] || {})[per] = subj;
+  });
+  const outDays = {}, count = {};
+  Object.keys(days).sort().forEach(function (k) {
+    const per = days[k], n = Math.max.apply(null, Object.keys(per).map(Number)), list = [];
+    for (let i = 1; i <= n; i++) list.push(per[i] || '');
+    outDays[k] = list;
+    const wd = new Date(k + 'T12:00:00+09:00').getUTCDay();
+    list.forEach(function (s, i) { const c = (count[wd + ':' + i] = count[wd + ':' + i] || {}); c[s] = (c[s] || 0) + 1; });
+  });
+  const usual = {};
+  Object.keys(count).forEach(function (key) {
+    const parts = key.split(':'), c = count[key];
+    const best = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0];
+    (usual[parts[0]] = usual[parts[0]] || [])[Number(parts[1])] = best;
+  });
+  Object.keys(usual).forEach(function (wd) { for (let i = 0; i < usual[wd].length; i++) if (usual[wd][i] === undefined) usual[wd][i] = ''; });
+  const out = {
+    fetchedAt: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), source: 'neis', custom: true,
+    school: { name: sc.name, grade: sc.grade, cls: sc.cls }, from: ymd(start), to: ymd(end), days: outDays, usual: usual
+  };
+  try { cache.put(ck, JSON.stringify(out), 10800); } catch (e) {}
+  return out;
 }
 
 // 아침 작업이 'MY BASE 읽기 기록' 폴더에 올린 reading-날짜.json 을 최근 것부터 돌려줘요.

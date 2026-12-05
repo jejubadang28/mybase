@@ -270,6 +270,7 @@
         <ol class="periods" id="day-periods"></ol>
         <p class="muted center" id="day-noclass" hidden>수업이 없는 날이에요</p>
       </details>
+      <p class="center day-school" id="day-school" hidden><button class="text-btn" type="button" data-school>학교를 정하면 그날 수업이 보여요</button></p>
       <div class="center-actions"><button class="btn outline" type="button" id="add-ev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>일정 추가</button></div>
     </div>
 
@@ -282,6 +283,7 @@
         <summary><span>주간 시간표</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <div class="tt-scroll" tabindex="0" role="region" aria-label="주간 시간표"><table class="tt-table" id="tt-week"><caption class="sr-only">요일별 시간표</caption></table></div>
         <p class="muted tt-src" id="tt-src"></p>
+        <p class="tt-school-row"><span id="tt-school"></span><button class="text-btn" type="button" data-school>학교 정하기</button></p>
       </details>
       <details class="fold">
         <summary><span>알림</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -450,6 +452,25 @@
     <ul class="up-list" id="up-list"></ul>
     <label class="switch" for="up-public"><input type="checkbox" id="up-public"><span class="track"></span><span>공개하기</span></label>
     <div class="center-actions"><button class="btn primary lg" type="button" id="up-go" disabled>올리기</button></div>
+  </div>
+</div>
+
+<!-- 학교 정하기 창 (캘린더 시간표) -->
+<div class="modal" id="school-modal" role="dialog" aria-modal="true" aria-labelledby="sc-title" hidden>
+  <div class="modal-card">
+    <div class="m-head"><h2 id="sc-title">학교 정하기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="muted sc-help">학교 이름으로 찾아 고르고, 학년과 반을 고르면 그 반 시간표가 나와요 (나이스 자료).</p>
+    <form class="sc-find" id="sc-form"><label class="sr-only" for="sc-q">학교 이름</label><input class="field" id="sc-q" type="search" placeholder="예: 불당중" autocomplete="off" data-autofocus><button class="btn primary" type="submit">찾기</button></form>
+    <ul class="sc-list" id="sc-list"></ul>
+    <div class="sc-pick" id="sc-pick" hidden>
+      <p class="sc-name" id="sc-name"></p>
+      <div class="sc-row">
+        <label>학년 <select class="field" id="sc-grade"></select></label>
+        <label>반 <select class="field" id="sc-cls"></select></label>
+      </div>
+    </div>
+    <p class="muted sc-msg" id="sc-msg" aria-live="polite"></p>
+    <div class="center-actions"><button class="text-btn" type="button" id="sc-reset" hidden>기본 시간표로 돌리기</button><button class="btn primary" type="button" id="sc-save" disabled>저장</button></div>
   </div>
 </div>
 

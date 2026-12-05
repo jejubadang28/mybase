@@ -947,7 +947,7 @@ body.no-reading [data-nav="reading"], body.no-reading a[href^="#read"], body.no-
 body.no-reading a[href="#drill"], body.no-reading a[href="#roots"], body.no-reading a[href="#test"], body.no-reading #home-study,
 body.no-files [data-nav="files"], body.no-files a[href="#files"],
 body.no-slides [data-nav="slides"], body.no-slides a[href="#slides"],
-body.is-guest [data-upload], body.is-guest #inbox-open, body.is-guest #drive-quota, body.is-guest #widget-link { display: none !important; }
+body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is-guest #drive-quota, body.is-guest #widget-link { display: none !important; }
 
 /* 계정 관리 */
 .ac-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
@@ -1063,3 +1063,39 @@ body.is-guest [data-upload], body.is-guest #inbox-open, body.is-guest #drive-quo
 /* 친구 계정: 새 메뉴도 허락받은 것만 */
 body.no-diary [data-nav="diary"], body.no-diary a[href="#diary"],
 body.no-plan [data-nav="plan"], body.no-plan a[href="#plan"], body.no-plan #home-plan { display: none !important; }
+
+/* 계정 관리: 자료실·발표 권한 단계 */
+.ac-level { margin-top: 2px; }
+.ac-note { margin: 6px 0 0; font-size: 12.5px; color: var(--muted, #6b7280); }
+
+/* 학교 정하기 (캘린더) */
+.tt-school-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.day-school { margin: 6px 0 0; }
+.sc-help { margin: 0 0 10px; font-size: 14px; }
+.sc-find { display: flex; gap: 8px; }
+.sc-find .field { flex: 1; min-width: 0; }
+.sc-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 40vh; overflow: auto; display: grid; gap: 6px; }
+.sc-item { width: 100%; text-align: left; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sc-item b { font-size: 15px; }
+.sc-item span { font-size: 12.5px; color: var(--muted); }
+.sc-item.on { border-color: var(--accent, #2563eb); box-shadow: 0 0 0 1px var(--accent, #2563eb) inset; }
+.sc-pick { margin-top: 12px; }
+.sc-name { margin: 0 0 8px; font-weight: 600; }
+.sc-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.sc-row label { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; flex: 0 0 auto; }
+.sc-row select { min-width: 80px; }
+.sc-msg { min-height: 1.4em; margin: 10px 0 0; font-size: 13.5px; }
+
+/* 오늘의 문제: 주제문 요약 서술형과 더 풀기 */
+.bk-write .bk-ta { width: 100%; min-height: 84px; resize: vertical; font: 16px/1.5 'Outfit', 'Noto Sans KR', sans-serif; padding: 10px 12px; margin-top: 10px; }
+.bk-cnt { margin: 4px 0 0; font-size: 12.5px; text-align: right; }
+.bk-wres { margin-top: 10px; }
+.bk-checks { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.bk-checks li { display: flex; gap: 8px; align-items: baseline; }
+.bk-checks .mk { font-weight: 700; width: 1em; text-align: center; }
+.bk-checks .ok .mk { color: #1E8E3E; }
+.bk-checks .no .mk { color: #D93025; }
+.bk-model { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; margin: 6px 0 10px; }
+.bk-model-en { margin: 2px 0 4px; font-size: 15.5px; line-height: 1.55; }
+.bk-ask { margin: 10px 0 0; font-size: 13px; }
+.bk-extra .bk-bonus { margin-top: 14px; }

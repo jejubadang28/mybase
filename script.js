@@ -75,11 +75,15 @@
   }
   var OWNER = !AUTH || ME.role === 'owner';
   function can(menu) { return OWNER || (ME.menus || []).indexOf(menu) !== -1; }
+  /* 자료실·발표 권한 단계(주인이 계정마다 정해요): public 공개만 보기 / all 비공개까지 보기 / upload 올리기까지 */
+  var LEVEL = OWNER ? 'upload' : (['public', 'all', 'upload'].indexOf(ME.level) !== -1 ? ME.level : 'public');
+  function canUpload(menu) { return OWNER || (LEVEL === 'upload' && can(menu)); }
   var VIEW_MENU = { calendar: 'calendar', event: 'calendar', reading: 'reading', read: 'reading', drill: 'reading', roots: 'reading', test: 'reading', book: 'reading', files: 'files', slides: 'slides', diary: 'diary', plan: 'plan' };
   function viewAllowed(v) { return v === 'accounts' ? (AUTH && OWNER) : (!VIEW_MENU[v] || can(VIEW_MENU[v])); }
   if (AUTH) {
     document.body.classList.add(OWNER ? 'is-owner' : 'is-guest');
     ['calendar', 'reading', 'files', 'slides', 'diary', 'plan'].forEach(function (m) { if (!can(m)) document.body.classList.add('no-' + m); });
+    if (!OWNER && canUpload('files')) document.body.classList.add('can-upload');
   }
   function signOut(msg) {
     try {
@@ -298,7 +302,11 @@
     Object.keys(patch).forEach(function (key) { k[key] = patch[key]; d[key] = patch[key]; });
     saveStore();
   }
-  function allDecks() { return driveDecks.concat(siteDecks()); }
+  function allDecks() {
+    var site = siteDecks();
+    if (AUTH && !OWNER && LEVEL === 'public') site = site.filter(function (d) { return d.public; });   // '공개만 보기' 계정은 공개 발표만
+    return driveDecks.concat(site);
+  }
   onStoreReload(function () { siteDeckList = null; renderDecks(); updateCounts(); });
   function whenText(ms) {
     var d = new Date(ms), k = ymd(d), tk = ymd(new Date());
@@ -308,8 +316,8 @@
   }
   function fromDrive(it) {
     var ext = extOf(it.name), base = ext ? it.name.slice(0, -(ext.length + 1)) : it.name;
-    if (it.kind === 'decks') return { id: 'g_' + it.id, driveId: it.id, drive: true, title: base, date: whenText(it.updated), slides: 0, public: !!it.public, url: '#' };
-    var f = { id: 'g_' + it.id, driveId: it.id, drive: true, name: base, type: (ext || 'FILE').toUpperCase().slice(0, 4), group: GROUP[ext] || 'doc', size: it.size ? fmtSize(it.size) : '', when: whenText(it.updated), public: !!it.public, url: it.url };
+    if (it.kind === 'decks') return { id: 'g_' + it.id, driveId: it.id, drive: true, title: base, date: (it.by ? it.by + '님이 올림 · ' : '') + whenText(it.updated), slides: 0, public: !!it.public, url: '#' };
+    var f = { id: 'g_' + it.id, driveId: it.id, drive: true, name: base, type: (ext || 'FILE').toUpperCase().slice(0, 4), group: GROUP[ext] || 'doc', size: it.size ? fmtSize(it.size) : '', when: whenText(it.updated), public: !!it.public, url: it.url, by: it.by || '', full: it.name };
     if (it.kind === 'inbox') { f.inbox = true; f.from = it.from || ''; f.note = it.note || ''; }
     return f;
   }
@@ -343,6 +351,24 @@
       toast('발표를 열지 못했어요: ' + e.message);
     });
   }
+  /* 친구 계정이 비공개 파일을 열 때: 드라이브 링크는 주인만 열려서, 내용을 받아 이 기기에서 열어요 */
+  function openPrivateFile(f) {
+    var w = null;
+    try { w = window.open('', '_blank'); } catch (e) {}
+    toast('파일을 받는 중…', 1500);
+    drive('fetch', { id: f.driveId }).then(function (j) {
+      var bin = atob(j.data || ''), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([arr], { type: j.mime || 'application/octet-stream' }));
+      var viewable = /^(image\/|text\/|application\/pdf|audio\/|video\/)/.test(j.mime || '');
+      if (viewable && w && !w.closed) { w.location.href = url; return; }
+      if (w) { try { w.close(); } catch (x) {} }
+      var a = document.createElement('a'); a.href = url; a.download = j.name || f.full || f.name; document.body.appendChild(a); a.click(); a.remove();
+    }).catch(function (e) {
+      if (w) { try { w.close(); } catch (x) {} }
+      toast('파일을 열지 못했어요: ' + e.message, 4000);
+    });
+  }
   function fileItem(f) {
     var li = el('li', 'in' + (f.fresh ? ' fresh' : ''));
     li.id = f.id;
@@ -352,11 +378,12 @@
     row.appendChild(el('span', 'ftype' + (f.group === 'media' ? ' media' : f.group === 'pack' ? ' pack' : ''), f.type));
     var a = el('a', 'fmain'); a.href = f.url || '#';
     if (f.url && (f.drive || f.url.indexOf('blob:') === 0)) { a.target = '_blank'; a.rel = 'noopener'; }
+    if (AUTH && !OWNER && f.drive && !f.public && page === 'app') a.addEventListener('click', function (e) { e.preventDefault(); openPrivateFile(f); });
     var nm = el('span', 'fname', f.name);
     if (f.fresh) nm.appendChild(el('span', 'newtag', '방금'));
     if (f.inbox) nm.appendChild(el('span', 'newtag', '받음'));
     if (f.public) nm.appendChild(pubBadge());
-    a.appendChild(nm); a.appendChild(el('span', 'fmeta', (f.inbox && f.from ? f.from + ', ' : '') + f.when));
+    a.appendChild(nm); a.appendChild(el('span', 'fmeta', (f.inbox && f.from ? f.from + ', ' : '') + (f.by ? f.by + '님이 올림, ' : '') + f.when));
     if (f.inbox && f.note && page !== 'share') a.appendChild(el('span', 'fnote', f.note));
     row.appendChild(a);
     var side = el('div', 'fside');
@@ -413,7 +440,7 @@
       var onlyPublic = id === 'share-decks';
       box.textContent = '';
       allDecks().filter(function (d) { return !onlyPublic || d.public; }).forEach(function (d) { box.appendChild(deckCard(d)); });
-      if (!onlyPublic && OWNER) {
+      if (!onlyPublic && canUpload('slides')) {
         var n = el('button', 'deck new-deck'); n.type = 'button';
         n.appendChild(svgIcon(['M12 5v14', 'M5 12h14']));
         n.appendChild(el('b', '', '발표 올리기'));
@@ -545,6 +572,7 @@
     input.accept = mode === 'deck' ? '.html,.htm' : '';
     document.getElementById('up-title').textContent = mode === 'deck' ? '발표 올리기' : '파일 올리기';
     document.getElementById('up-public').checked = false;
+    var pubSw = document.querySelector('label[for="up-public"]'); if (pubSw) pubSw.hidden = !OWNER;
     renderPicked();
     openModal(upModal, opener);
   }
@@ -588,7 +616,7 @@
       if (!picked.length) return;
       go.disabled = true; go.textContent = '올리는 중…';
       var bars = upModal.querySelectorAll('.prog i');
-      var done = 0, isPublic = document.getElementById('up-public').checked;
+      var done = 0, isPublic = OWNER && document.getElementById('up-public').checked;
       if (driveOn) { uploadToDrive(picked.slice(), isPublic); return; }
       picked.forEach(function (f, i) {
         var p = 0, bar = bars[i];
@@ -866,15 +894,29 @@
   function saveEvents() { store.events = events; saveStore(); if (typeof refreshPlan === 'function') refreshPlan(); }
   onStoreReload(function () { events = normEvents(Array.isArray(store.events) ? store.events : SITE.events); evSeq = maxSeq(events); if (calGrid) refreshCalendar(); else renderGlance(); refreshPlan(); });
   // 구글 로그인일 때: 나이스 시간표는 사이트 파일이 아니라 드라이브에서 받아요 (사이트를 만들 때 올려 둬요)
-  if (AUTH && driveOn && can('calendar')) {
-    drive('tt').then(function (j) {
-      if (!j.tt || !j.tt.days || JSON.stringify(j.tt) === JSON.stringify(TT_LIVE)) return;
-      TT_LIVE = j.tt;
-      try { localStorage.setItem('mybase-tt', JSON.stringify(j.tt)); } catch (e) {}
-      if (calGrid) refreshCalendar(); else renderGlance();
-      refreshPlan();
-    }).catch(function () {});
+  // 계정마다 학교를 정했으면(store.school) 드라이브 코드가 그 학교 시간표를 나이스에서 받아 줘요.
+  function mySchool() { return store.school && store.school.code ? store.school : null; }
+  function needSchool() { return AUTH && !OWNER && !mySchool() && !(TT_LIVE && TT_LIVE.custom); }
+  function loadTT() {
+    if (!driveOn || !can('calendar') || !(AUTH || mySchool())) return Promise.resolve(null);
+    return drive('tt', { school: mySchool() || false }).then(function (j) {
+      var t = j.tt && j.tt.days ? j.tt : null;
+      if (mySchool() && !(t && t.custom)) t = null;   // 예전 드라이브 코드는 학교를 몰라요
+      if (JSON.stringify(t) !== JSON.stringify(TT_LIVE)) {
+        TT_LIVE = t;
+        try { if (t) localStorage.setItem('mybase-tt', JSON.stringify(t)); else localStorage.removeItem('mybase-tt'); } catch (e) {}
+        if (calGrid) { refreshCalendar(); renderWeekTable(); } else renderGlance();
+        refreshPlan();
+      }
+      return j;
+    });
   }
+  if (AUTH || mySchool()) loadTT().catch(function () {});
+  var schoolSig = JSON.stringify(mySchool());
+  onStoreReload(function () {   // 다른 기기에서 학교를 바꿨으면 시간표도 다시 받아요
+    var sig = JSON.stringify(mySchool()); if (sig === schoolSig) return;
+    schoolSig = sig; loadTT().catch(function () {});
+  });
   function startOfWeek(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); }
   function addDays(key, n) { var d = parseYmd(key); d.setDate(d.getDate() + n); return ymd(d); }
   function occursOn(ev, key) {
@@ -958,10 +1000,14 @@
   /* 시간표: 나이스에서 받은 날짜별 시간표(window.TT_LIVE)가 있으면 그날 것을, 없으면 data.js 의 기본 시간표를 써요.
      나이스의 평소 시간표(usual)와 그날 과목이 다르면 '바뀜'으로 보여 줘요. 평소대로면 사진 시간표의 과목 이름을 써요. */
   var TT_LIVE = window.TT_LIVE && window.TT_LIVE.days ? window.TT_LIVE : null;
-  if (AUTH && !TT_LIVE) { try { var ttc = JSON.parse(localStorage.getItem('mybase-tt') || 'null'); if (ttc && ttc.days) TT_LIVE = ttc; } catch (e) {} }
+  if (AUTH || (store.school && store.school.code)) { try { var ttc = JSON.parse(localStorage.getItem('mybase-tt') || 'null'); if (ttc && ttc.days && (!store.school || ttc.custom)) TT_LIVE = ttc; } catch (e) {} }
+  /* 다른 학교(custom)면 사진 시간표 대신 나이스의 평소 시간표를 기본으로 쓰고, 교시 시간은 모르니 보여 주지 않아요.
+     친구 계정은 학교를 정하기 전에는 주인 반 시간표를 보여 주지 않아요. */
+  function ttCustom() { return !!(TT_LIVE && TT_LIVE.custom); }
   function lessonsFor(key) {
-    var wd = parseYmd(key).getDay(), base = SITE.timetable[wd] || [];
+    var wd = parseYmd(key).getDay();
     var live = TT_LIVE && TT_LIVE.days[key], usual = TT_LIVE && TT_LIVE.usual && TT_LIVE.usual[wd];
+    var base = ttCustom() ? (usual || []) : (AUTH && !OWNER ? [] : SITE.timetable[wd] || []);
     if (!live || !live.length) return wd < 1 || wd > 5 ? [] : base.map(function (sj) { return { s: sj, ch: false, o: '' }; });
     var out = [];
     live.forEach(function (cur, i) {
@@ -976,7 +1022,7 @@
     var subjects = lessonsFor(key);
     var cur = now.getHours() * 60 + now.getMinutes(), nextMarked = false;
     return subjects.map(function (sj, i) {
-      var pr = SITE.periods[i] || ['', ''], st = 'later';
+      var pr = (ttCustom() ? null : SITE.periods[i]) || ['', ''], st = 'later';
       if (isToday && pr[0]) {
         if (cur >= mins(pr[1])) st = 'past';
         else if (cur >= mins(pr[0])) { st = 'now'; nextMarked = true; }
@@ -996,9 +1042,9 @@
       if (p.state === 'now') s.appendChild(el('span', 'tag', '지금'));
       if (p.state === 'next') s.appendChild(el('span', 'tag', '다음'));
       li.appendChild(s);
-      li.appendChild(el('span', 'tm', p.from + '–' + p.to));
+      li.appendChild(el('span', 'tm', p.from ? p.from + '–' + p.to : ''));
       box.appendChild(li);
-      if (i === 3 && list.length > 4) box.appendChild(el('li', 'lunch', '점심시간 ' + p.to + '–' + ((SITE.periods[4] || [''])[0])));
+      if (i === 3 && list.length > 4 && p.to) box.appendChild(el('li', 'lunch', '점심시간 ' + p.to + '–' + ((SITE.periods[4] || [''])[0])));
     });
   }
 
@@ -1078,6 +1124,7 @@
       if (ttSum) ttSum.textContent = '수업 ' + les.length + '교시' + (nch ? ', 바뀐 수업 ' + nch + '개' : '');
       if (ttBox && nch) ttBox.open = true;
     } else { perBox.hidden = true; noClass.hidden = false; if (ttBox) ttBox.hidden = true; }
+    var ds = document.getElementById('day-school'); if (ds) ds.hidden = !(needSchool() && wd >= 1 && wd <= 5);
   }
   function renderDdays() {
     var box = document.getElementById('ddays'); if (!box) return;
@@ -1121,8 +1168,92 @@
     }
     wk.appendChild(thead); wk.appendChild(tb);
     var note = document.getElementById('tt-src');
-    if (note) note.textContent = TT_LIVE ? '나이스 시간표 기준, ' + TT_LIVE.fetchedAt.slice(5).replace('-', '/') + '에 받아 왔어요. 색칠된 칸은 바뀐 수업이에요.' : '사진으로 받은 기본 시간표예요.';
+    if (note) note.textContent = needSchool() ? '학교를 정하면 그 반 시간표가 나와요.' :
+      TT_LIVE ? '나이스 시간표 기준, ' + TT_LIVE.fetchedAt.slice(5).replace('-', '/') + '에 받아 왔어요. 색칠된 칸은 바뀐 수업이에요.' + (ttCustom() ? ' 교시 시간은 학교마다 달라서 보여 주지 않아요.' : '') : '사진으로 받은 기본 시간표예요.';
+    var sl = document.getElementById('tt-school');
+    if (sl) sl.textContent = mySchool() ? schoolLabel(mySchool()) : (AUTH && !OWNER ? '학교를 아직 정하지 않았어요' : '기본 학교(사이트)');
   }
+
+  /* ---------- 학교 정하기: 계정마다 자기 학교·학년·반 (드라이브 코드가 나이스에서 찾아요) ---------- */
+  function schoolLabel(sc) { return sc ? sc.name + ' ' + sc.grade + '학년 ' + sc.cls + '반' : ''; }
+  var scModal = document.getElementById('school-modal'), scPicked = null;
+  function scMsg(t) { var m = document.getElementById('sc-msg'); if (m) m.textContent = t || ''; }
+  function scOldCode(e) { return /모르는 요청/.test(String(e && e.message)) ? '드라이브 코드를 새로 붙여 넣고 새 버전으로 배포해야 이 기능을 써요.' : ''; }
+  function openSchool(opener) {
+    if (!scModal) return;
+    if (!driveOn) { toast('드라이브에 연결돼야 학교를 정할 수 있어요'); return; }
+    scPicked = null;
+    document.getElementById('sc-list').textContent = '';
+    document.getElementById('sc-pick').hidden = true;
+    document.getElementById('sc-save').disabled = true;
+    document.getElementById('sc-reset').hidden = !mySchool();
+    document.getElementById('sc-reset').textContent = OWNER ? '기본 시간표로 돌리기' : '학교 지우기';
+    document.getElementById('sc-q').value = '';
+    scMsg(mySchool() ? '지금: ' + schoolLabel(mySchool()) : '');
+    openModal(scModal, opener);
+  }
+  function scFill(sel, list, cur) {
+    sel.textContent = '';
+    list.forEach(function (v) { var o = el('option', '', v); o.value = v; if (String(v) === String(cur)) o.selected = true; sel.appendChild(o); });
+  }
+  function scPick(sc) {
+    scPicked = sc;
+    var box = document.getElementById('sc-pick'), g = document.getElementById('sc-grade'), c = document.getElementById('sc-cls');
+    document.getElementById('sc-name').textContent = sc.name + (sc.place ? ' · ' + sc.place : '');
+    box.hidden = false; document.getElementById('sc-save').disabled = true;
+    scMsg('반 목록을 받는 중…');
+    var same = mySchool() && mySchool().code === sc.code ? mySchool() : null;
+    drive('schoolClasses', { office: sc.office, code: sc.code }).then(function (j) {
+      var cls = j.classes || {}, grades = Object.keys(cls).sort(function (a, b) { return a - b; });
+      if (!grades.length) {   // 반 정보가 없으면 숫자로 골라요
+        grades = ['1', '2', '3', '4', '5', '6'];
+        grades.forEach(function (x) { cls[x] = Array.from({ length: 20 }, function (_, i) { return String(i + 1); }); });
+      }
+      scFill(g, grades, same ? same.grade : grades[0]);
+      var setCls = function () { scFill(c, cls[g.value] || [], same && same.grade === g.value ? same.cls : ''); };
+      g.onchange = setCls; setCls();
+      document.getElementById('sc-save').disabled = false;
+      scMsg('학년과 반을 고르고 저장하세요.');
+    }).catch(function (e) { scMsg(scOldCode(e) || '반 목록을 받지 못했어요: ' + e.message); });
+  }
+  function scDone(msg) {
+    renderWeekTable();
+    loadTT().then(function () { closeModal(scModal); toast(msg); renderWeekTable(); if (calGrid) renderDay(); })
+      .catch(function (e) { scMsg(scOldCode(e) || '시간표를 받지 못했어요: ' + e.message); renderWeekTable(); });
+  }
+  if (scModal) {
+    document.getElementById('sc-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = document.getElementById('sc-q').value.trim(), list = document.getElementById('sc-list');
+      if (q.length < 2) { scMsg('학교 이름을 두 글자 이상 적어 주세요'); return; }
+      list.textContent = ''; document.getElementById('sc-pick').hidden = true; scMsg('찾는 중…');
+      drive('schoolFind', { q: q }).then(function (j) {
+        var arr = j.schools || [];
+        scMsg(arr.length ? '학교를 고르세요.' : '"' + q + '" 이름의 학교를 찾지 못했어요.');
+        arr.forEach(function (sc) {
+          var li = el('li'), b = el('button', 'sc-item'); b.type = 'button';
+          b.appendChild(el('b', '', sc.name)); b.appendChild(el('span', '', [sc.kind, sc.addr || sc.place].filter(Boolean).join(' · ')));
+          b.addEventListener('click', function () { list.querySelectorAll('.sc-item').forEach(function (x) { x.classList.toggle('on', x === b); }); scPick(sc); });
+          li.appendChild(b); list.appendChild(li);
+        });
+      }).catch(function (e) { scMsg(scOldCode(e) || '찾지 못했어요: ' + e.message); });
+    });
+    document.getElementById('sc-save').addEventListener('click', function () {
+      if (!scPicked) return;
+      var g = document.getElementById('sc-grade').value, c = document.getElementById('sc-cls').value;
+      if (!g || !c) { scMsg('학년과 반을 골라 주세요'); return; }
+      store.school = { name: scPicked.name, office: scPicked.office, code: scPicked.code, kind: scPicked.kind || '', grade: g, cls: c };
+      saveStore(); scMsg('시간표를 받는 중…');
+      scDone(schoolLabel(store.school) + ' 시간표로 바꿨어요');
+    });
+    document.getElementById('sc-reset').addEventListener('click', function () {
+      delete store.school; saveStore();
+      TT_LIVE = OWNER && window.TT_LIVE && window.TT_LIVE.days ? window.TT_LIVE : null;
+      try { localStorage.removeItem('mybase-tt'); } catch (e) {}
+      scDone(OWNER ? '기본 시간표로 돌렸어요' : '학교를 지웠어요');
+    });
+  }
+  document.querySelectorAll('[data-school]').forEach(function (b) { b.addEventListener('click', function () { openSchool(b); }); });
   function refreshCalendar() { renderMonth(false); renderDay(); renderDdays(); renderGlance(); if (typeof renderAlarmPanel === 'function') renderAlarmPanel(); }
   if (calGrid) {
     renderMonth(false); renderDay(); renderDdays(); renderWeekTable();
@@ -2645,7 +2776,8 @@
   viewHooks.book = renderBook;
 
   /* ---------- 구글 로그인: 내 메뉴(누구인지·로그아웃)와 계정 관리(주인만) ---------- */
-  var MENU_LABEL = [['plan', '학습 플랜'], ['diary', '다이어리'], ['calendar', '캘린더·시간표'], ['reading', '아침 읽기·연습'], ['files', '자료실 (공개 파일만)'], ['slides', '발표 (보기만)']];
+  var MENU_LABEL = [['plan', '학습 플랜'], ['diary', '다이어리'], ['calendar', '캘린더·시간표'], ['reading', '아침 읽기·연습'], ['files', '자료실'], ['slides', '발표']];
+  var LEVEL_LABEL = [['public', '공개만 보기', '공개한 파일·발표만 봐요'], ['all', '비공개까지 보기', '나만 보기 파일·발표도 열고 내려받아요'], ['upload', '올리기까지', '보기에 더해 파일·발표를 올릴 수 있어요. 지우기·공개 바꾸기는 주인만']];
   var acList = [];
   function markPending(n) {
     var link = $('accounts-link'), mb = $('me-btn');
@@ -2695,6 +2827,19 @@
       chips.appendChild(b);
     });
     card.appendChild(chips);
+    if (a.menus.indexOf('files') !== -1 || a.menus.indexOf('slides') !== -1) {
+      var lv = LEVEL_LABEL.some(function (x) { return x[0] === a.level; }) ? a.level : 'public';
+      card.appendChild(el('p', 'ac-h', '자료실·발표 권한'));
+      var seg = el('div', 'chips ac-level'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', a.name + ' 자료실·발표 권한');
+      LEVEL_LABEL.forEach(function (x) {
+        var b = el('button', 'chip-btn', x[1]); b.type = 'button'; b.title = x[2];
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', x[0] === lv ? 'true' : 'false'); b.setAttribute('aria-pressed', x[0] === lv ? 'true' : 'false');
+        b.addEventListener('click', function () { if (x[0] === lv) return; a.level = x[0]; acSave(a, { level: x[0] }, '자료실·발표 권한: ' + x[1]); });
+        seg.appendChild(b);
+      });
+      card.appendChild(seg);
+      card.appendChild(el('p', 'ac-note', (LEVEL_LABEL.filter(function (x) { return x[0] === lv; })[0] || LEVEL_LABEL[0])[2]));
+    }
     var acts = el('div', 'ac-acts');
     function act(label, cls, fn) { var b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); acts.appendChild(b); }
     if (a.status !== 'ok') act(a.status === 'pending' ? '허락하기' : '다시 허락하기', 'btn primary', function () { acSave(a, { status: 'ok' }, a.name + '님을 허락했어요'); });
@@ -3028,7 +3173,7 @@
       });
       // 주인이 이름·메뉴를 바꿨으면 화면을 다시 맞춰요
       drive('me').then(function (j) {
-        if (!j.me || JSON.stringify([ME.name, ME.role, ME.menus]) === JSON.stringify([j.me.name, j.me.role, j.me.menus])) return;
+        if (!j.me || JSON.stringify([ME.name, ME.role, ME.menus, ME.level || 'public']) === JSON.stringify([j.me.name, j.me.role, j.me.menus, j.me.level || 'public'])) return;
         try { localStorage.setItem('mybase-me', JSON.stringify(j.me)); } catch (e) {}
         location.reload();
       }).catch(function () {});
@@ -3062,10 +3207,15 @@
     for (var i = 0; i < list.length; i++) { var b = list[i].book; if (b) return !!b.paused; }
     return false;
   }
+  /* 오늘 몫 = 오늘 문항 + 주제문 요약 영작(있으면 하나) */
+  function bkWrite(r) { var w = r && r.book && r.book.write; return w && Array.isArray(w.words) && w.words.length ? w : null; }
+  function bkWriteMark(r) { var m = marksFor(r.date, false); return m && m.write && m.write.key === (bkWrite(r) || {}).key ? m.write : null; }
   function bkState(r) {
     var bm = bkMarks(r.date), items = r.book.items;
     var done = items.filter(function (it) { return bm[bkKey(it)] && bm[bkKey(it)].status; });
-    return { n: items.length, done: done.length, right: done.filter(function (it) { return bm[bkKey(it)].status === 'correct'; }).length };
+    var w = bkWrite(r) ? 1 : 0, wd = w && bkWriteMark(r) && bkWriteMark(r).text ? 1 : 0;
+    return { n: items.length + w, done: done.length + wd, items: items.length, itemsDone: done.length, write: w, writeDone: wd,
+      right: done.filter(function (it) { return bm[bkKey(it)].status === 'correct'; }).length };
   }
   function bkPages(items) {
     var seen = [];
@@ -3163,15 +3313,96 @@
     if (saved && saved.status) reveal(saved.picked, saved.status);
     return card;
   }
+  /* 주제문 요약 서술형: 핵심 어휘를 보고 지문의 주제를 한 문장으로 영작해요.
+     book.write = { key, label, words:[{w,ko}], min, max, model, ko } (모범 답안·주제는 제출한 뒤에 보여요).
+     쓴 글은 marks[날짜].write = { key, text, check, self, at } 로 드라이브 readmarks 에 같이 올라가요.
+     채팅에서 Claude 에게 '서술형 점검해줘'라고 하면 이 기록을 읽고 첨삭해 줘요. */
+  function bkStem(w) {
+    w = String(w || '').toLowerCase().trim();
+    if (w.length > 4) w = w.replace(/(e|y|ies|es|ed|ing|s)$/, '');
+    return w;
+  }
+  function bkUsed(text, w) {
+    var t = ' ' + String(text || '').toLowerCase().replace(/[’']/g, "'") + ' ';
+    var parts = String(w || '').toLowerCase().split(/\s+/).filter(function (x) { return x && !/^(a|an|the|to|of|sb|sth|one's|~)$/.test(x); });
+    if (!parts.length) return true;
+    return parts.every(function (p) { var st = bkStem(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('[^a-z]' + st).test(t); });
+  }
+  function bkCheck(W, text) {
+    var words = (String(text).match(/[A-Za-z][A-Za-z'’-]*/g) || []).length, t = String(text).trim();
+    var used = W.words.map(function (x) { return bkUsed(t, x.w || x.word); });
+    var ends = (t.match(/[.!?](\s|$)/g) || []).length;
+    return { used: used, n: words, inRange: words >= (W.min || 1) && words <= (W.max || 99), one: ends === 1 && /[.!?]$/.test(t), cap: /^[A-Z]/.test(t) };
+  }
+  function bkWriteCard(r, W) {
+    var card = el('div', 'bk-item bk-write'), saved = bkWriteMark(r);
+    var head = el('div', 'bk-head'); head.appendChild(el('b', '', '주제문 요약 서술형'));
+    var meta = el('span', 'bk-meta'); meta.appendChild(el('span', 'bk-chip', W.label || W.key)); head.appendChild(meta); card.appendChild(head);
+    card.appendChild(el('p', 'bk-tip', (W.label || '위') + ' 지문의 주제를 영어 한 문장으로 요약해 쓰세요. 아래 단어를 모두 쓰고, 필요하면 형태를 바꿔도 돼요' +
+      (W.min ? ' (' + W.min + '~' + W.max + '단어)' : '') + '.'));
+    var wd = el('div', 'bk-words'); wd.appendChild(el('span', 'bk-wl', '핵심 어휘'));
+    W.words.forEach(function (w) { var c = el('span', 'bk-w'), e = el('b', '', w.w || w.word || ''); e.setAttribute('lang', 'en'); c.appendChild(e); c.appendChild(document.createTextNode(' ' + (w.ko || ''))); wd.appendChild(c); });
+    card.appendChild(wd);
+    var ta = el('textarea', 'field bk-ta'); ta.rows = 3; ta.setAttribute('lang', 'en'); ta.setAttribute('aria-label', '주제문 요약 영작');
+    ta.placeholder = 'In short, …'; ta.spellcheck = false; ta.autocapitalize = 'sentences';
+    if (saved && saved.text) ta.value = saved.text;
+    var cnt = el('p', 'bk-cnt muted');
+    function count() { var n = (ta.value.match(/[A-Za-z][A-Za-z'’-]*/g) || []).length; cnt.textContent = n + '단어' + (W.min ? ' / ' + W.min + '~' + W.max + '단어' : ''); }
+    ta.addEventListener('input', count); count();
+    card.appendChild(ta); card.appendChild(cnt);
+    var go = el('button', 'btn primary', saved && saved.text ? '다시 제출하기' : '제출하고 점검하기'); go.type = 'button';
+    var res = el('div', 'bk-wres');
+    card.appendChild(el('div', 'center-actions tight')).appendChild(go);
+    card.appendChild(res);
+    function show(text, self) {
+      var c = bkCheck(W, text); res.textContent = '';
+      var ul = el('ul', 'bk-checks');
+      function line(ok, t) { var li = el('li', ok ? 'ok' : 'no'); li.appendChild(el('span', 'mk', ok ? '✓' : '✗')); li.appendChild(document.createTextNode(t)); ul.appendChild(li); }
+      var miss = W.words.filter(function (_, i) { return !c.used[i]; }).map(function (x) { return x.w || x.word; });
+      line(!miss.length, miss.length ? '빠진 핵심 어휘: ' + miss.join(', ') : '핵심 어휘를 모두 썼어요');
+      line(c.inRange, c.n + '단어' + (W.min ? (c.inRange ? '' : ' — ' + W.min + '~' + W.max + '단어로 맞춰요') : ''));
+      line(c.one, c.one ? '한 문장이에요' : '마침표가 하나인 한 문장으로 써요');
+      line(c.cap, c.cap ? '대문자로 시작했어요' : '첫 글자는 대문자로 써요');
+      res.appendChild(el('p', 'bk-rq', '자동 점검 (단어 형태는 대략만 봐요)')); res.appendChild(ul);
+      var md = el('div', 'bk-model');
+      md.appendChild(el('p', 'bk-rq', '모범 답안'));
+      var mp = el('p', 'bk-model-en', W.model || ''); mp.setAttribute('lang', 'en'); md.appendChild(mp);
+      if (W.ko) md.appendChild(el('p', 'muted', '주제: ' + W.ko));
+      res.appendChild(md);
+      res.appendChild(el('p', 'bk-rq', '모범 답안과 견줘 보고 하나를 골라요'));
+      var row = el('div', 'chips');
+      [['good', '뜻이 같아요'], ['close', '조금 달라요'], ['retry', '다시 써 볼래요']].forEach(function (p) {
+        var b = el('button', 'chip-btn', p[1]); b.type = 'button'; b.setAttribute('aria-pressed', self === p[0] ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          row.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          var m = marksFor(r.date, true); if (m.write) { m.write.self = p[0]; saveMark(r.date); }
+          if (p[0] === 'retry') { ta.focus(); ta.select(); }
+        });
+        row.appendChild(b);
+      });
+      res.appendChild(row);
+      res.appendChild(el('p', 'muted bk-ask', '더 자세한 첨삭은 Claude 채팅에서 "서술형 점검해줘"라고 하면 받아요.'));
+    }
+    go.addEventListener('click', function () {
+      var text = ta.value.replace(/\s+/g, ' ').trim();
+      if ((text.match(/[A-Za-z]+/g) || []).length < 3) { toast('영어로 한 문장을 써 주세요'); ta.focus(); return; }
+      var c = bkCheck(W, text), m = marksFor(r.date, true), prev = m.write && m.write.key === W.key ? m.write : null;
+      m.write = { key: W.key, label: W.label || W.key, text: text, check: { used: c.used.filter(Boolean).length + '/' + c.used.length, n: c.n, one: c.one },
+        self: null, tries: (prev && prev.tries || 0) + 1, at: new Date().toISOString() };
+      saveMark(r.date); go.textContent = '다시 제출하기'; show(text, null); bkAfter();
+    });
+    if (saved && saved.text) show(saved.text, saved.self);
+    return card;
+  }
   function bkSummary(r) {
     var out = $('bk-sum'); if (!out) return;
     out.textContent = '';
     if (!r) return;
     var s = bkState(r);
-    if (s.done < s.n) { out.appendChild(el('span', 'muted', s.done + ' / ' + s.n + ' 풀었어요')); return; }
+    if (s.done < s.n) { out.appendChild(el('span', 'muted', s.itemsDone + ' / ' + s.items + ' 풀었어요' + (s.write ? (s.writeDone ? ' · 영작 했어요' : ' · 영작 남았어요') : ''))); return; }
     var selfOnly = r.book.items.every(function (it) { return it.kind === 'self' || !it.answer; });
-    out.appendChild(el('b', '', selfOnly ? '오늘 몫을 다 했어요' : s.n + '문항 중 ' + s.right + '개 맞았어요'));
-    if (!selfOnly && s.right < s.n) out.appendChild(el('span', 'muted', '틀린 문항은 일요일에 다시 나와요.'));
+    out.appendChild(el('b', '', selfOnly ? '오늘 몫을 다 했어요' : s.items + '문항 중 ' + s.right + '개 맞았어요' + (s.write ? ' · 영작도 썼어요' : '')));
+    if (!selfOnly && s.right < s.items) out.appendChild(el('span', 'muted', '틀린 문항은 일요일에 다시 나와요.'));
   }
   function renderBook() {
     var box = $('bk-list'); if (!box) return;
@@ -3204,18 +3435,37 @@
         : '책으로 풀고, 고른 번호만 눌러요. 바로 정답과 한 줄 해설이 나와요.';
       if (B.note) box.appendChild(el('p', 'bk-note', B.note));
       B.items.forEach(function (it) { box.appendChild(bookItem(r, it, false, picFor(it))); });
-      if (Array.isArray(B.bonus) && B.bonus.length) {
-        var bm = bkMarks(r.date), started = B.bonus.some(function (it) { return bm[bkKey(it)]; });
-        var bx = el('div', 'bk-bonus'); bx.hidden = !started;
-        bx.appendChild(el('h2', 'sec-h', '한 문제 더'));
-        last = '';
-        B.bonus.forEach(function (it) { bx.appendChild(bookItem(r, it, true, picFor(it))); });
-        box.appendChild(bx);
-        if (!started) {
-          var more = el('button', 'btn outline', '한 문제 더 풀기 (선택)'); more.type = 'button';
-          more.addEventListener('click', function () { bx.hidden = false; more.remove(); bx.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); });
-          $('bk-more').appendChild(more);
-        }
+      if (bkWrite(r)) box.appendChild(bkWriteCard(r, bkWrite(r)));
+      // 더 풀기: 누를 때마다 다음 묶음이 하나씩 나와요(bonus 다음에 more). 푼 만큼 진도가 앞당겨져요.
+      var extra = [];
+      if (Array.isArray(B.bonus) && B.bonus.length) extra.push({ stage: B.stage, items: B.bonus });
+      (Array.isArray(B.more) ? B.more : []).forEach(function (g) { if (g && Array.isArray(g.items) && g.items.length) extra.push(g); });
+      if (extra.length) {
+        var bm = bkMarks(r.date), shown = 0;
+        extra.forEach(function (g, i) { if (g.items.some(function (it) { return bm[bkKey(it)]; })) shown = i + 1; });
+        try { shown = Math.max(shown, Number(sessionStorage.getItem('mb-bk-more:' + r.date)) || 0); } catch (e) {}
+        var holder = el('div', 'bk-extra'); box.appendChild(holder);
+        var addGroup = function (g, i) {
+          var bx = el('div', 'bk-bonus');
+          bx.appendChild(el('h2', 'sec-h', '더 풀기 ' + (i + 1) + (g.stage ? ' · ' + g.stage : '')));
+          last = '';
+          g.items.forEach(function (it) { bx.appendChild(bookItem(r, it, true, picFor(it))); });
+          holder.appendChild(bx);
+          return bx;
+        };
+        for (var gi = 0; gi < Math.min(shown, extra.length); gi++) addGroup(extra[gi], gi);
+        var moreBtn = el('button', 'btn outline', ''); moreBtn.type = 'button';
+        var setLabel = function () {
+          if (shown >= extra.length) { moreBtn.remove(); $('bk-more').appendChild(el('p', 'muted center', '오늘 준비된 문제를 다 열었어요. 내일 아침에 이어서 나와요.')); return; }
+          moreBtn.textContent = shown ? '더 풀기 (다음 묶음 ' + extra[shown].items.length + '문항)' : '더 풀기 (선택 · ' + extra[0].items.length + '문항)';
+        };
+        moreBtn.addEventListener('click', function () {
+          var bx = addGroup(extra[shown], shown); shown += 1;
+          try { sessionStorage.setItem('mb-bk-more:' + r.date, String(shown)); } catch (e) {}
+          setLabel();
+          bx.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+        });
+        $('bk-more').appendChild(moreBtn); setLabel();
       }
       bkSummary(r);
     });
