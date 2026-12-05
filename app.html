@@ -49,6 +49,14 @@
         <span class="app-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
         <span>캘린더</span>
       </a>
+      <a class="app" href="#plan" data-nav="plan">
+        <span class="app-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11"/><path d="M3.5 5.5l1.3 1.3L7 4.5M3.5 12.5l1.3 1.3L7 11.5"/><circle cx="5" cy="19" r="1.2"/></svg></span>
+        <span>학습 플랜</span>
+      </a>
+      <a class="app" href="#diary" data-nav="diary">
+        <span class="app-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14.5a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M10 8h5M10 12h5"/></svg></span>
+        <span>다이어리</span>
+      </a>
       <a class="app" href="#files" data-nav="files">
         <span class="app-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5H10l2 2.5h6.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
         <span>자료실</span>
@@ -81,9 +89,17 @@
       <input id="cap-in" type="text" placeholder="할 일이나 메모 적기" enterkeyhint="done">
       <button class="cap-go" type="submit" aria-label="추가"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </form>
+    <section class="notice-card" id="home-notice" hidden aria-label="공지">
+      <a class="notice-link" id="hn-link" href="#notices"></a>
+    </section>
     <div class="today-links" id="today-links"></div>
     <ul class="items" id="items" aria-label="할 일과 메모"></ul>
     <button class="text-btn" type="button" id="items-more" hidden></button>
+    <section class="home-plan" id="home-plan" hidden aria-labelledby="hp-h">
+      <p class="study-h"><b id="hp-h">오늘의 학습 플랜</b><a class="text-btn small" href="#plan">플랜 고치기</a></p>
+      <div class="plan-bar" aria-hidden="true"><span id="hp-bar"></span></div>
+      <ul class="items plan-list" id="hp-list" aria-label="오늘의 학습 플랜"></ul>
+    </section>
     <div class="study" id="home-study" hidden>
       <a class="study-book" id="hs-book" href="#book" hidden></a>
       <div id="hs-words" hidden>
@@ -343,6 +359,66 @@
     <div class="center-actions tight"><button class="text-btn" type="button" id="inbox-open" hidden>파일 받기 링크</button></div>
     <ul class="list" id="file-list"></ul>
     <p class="muted center" id="file-empty" hidden></p>
+  </section>
+
+  <!-- ======================= 공지 ======================= -->
+  <section class="view narrow" data-view="notices" data-title="공지" aria-labelledby="nt-h" hidden>
+    <div class="page-head">
+      <h1 id="nt-h">공지</h1>
+      <p class="muted" id="nt-sub">사이트 주인이 올린 알림이에요.</p>
+    </div>
+    <form class="nt-form" id="nt-form" hidden autocomplete="off">
+      <label class="sr-only" for="nt-title">공지 제목</label>
+      <input class="field" id="nt-title" type="text" maxlength="60" placeholder="공지 제목">
+      <label class="sr-only" for="nt-body">공지 내용</label>
+      <textarea class="field" id="nt-body" rows="4" maxlength="2000" placeholder="내용 (없어도 돼요)"></textarea>
+      <div class="nt-form-row">
+        <label class="nt-pin"><input type="checkbox" id="nt-pin"> 맨 위에 고정</label>
+        <button class="btn primary" type="submit">공지 올리기</button>
+      </div>
+    </form>
+    <div class="nt-list" id="nt-list"></div>
+  </section>
+
+  <!-- ======================= 다이어리 ======================= -->
+  <section class="view narrow" data-view="diary" data-title="다이어리" aria-labelledby="dy-h" hidden>
+    <div class="page-head">
+      <h1 id="dy-h">다이어리</h1>
+      <p class="muted">나만 볼 수 있어요. 적는 대로 저절로 저장돼요.</p>
+    </div>
+    <div class="dy-nav">
+      <button class="icon-btn" type="button" id="dy-prev" aria-label="전날"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="dy-date" type="button" id="dy-date"></button>
+      <button class="icon-btn" type="button" id="dy-next" aria-label="다음 날"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="chips dy-moods" id="dy-moods" role="group" aria-label="오늘 기분"></div>
+    <label class="sr-only" for="dy-text">일기</label>
+    <textarea class="field dy-text" id="dy-text" rows="9" placeholder="오늘 있었던 일, 느낀 점, 내일 하고 싶은 것"></textarea>
+    <p class="dy-saved muted" id="dy-saved" aria-live="polite"></p>
+    <h2 class="dy-past-h">지난 일기</h2>
+    <ul class="dy-past" id="dy-past"></ul>
+  </section>
+
+  <!-- ======================= 학습 플랜 ======================= -->
+  <section class="view narrow" data-view="plan" data-title="학습 플랜" aria-labelledby="pl-h" hidden>
+    <div class="page-head">
+      <h1 id="pl-h">학습 플랜</h1>
+      <p class="muted">요일마다 할 공부를 정해 두면 홈과 위젯에 오늘 할 것이 나와요.</p>
+    </div>
+    <div class="pl-week" id="pl-week" role="tablist" aria-label="요일"></div>
+    <p class="pl-day-h" id="pl-day-h"></p>
+    <ul class="items plan-list" id="pl-list"></ul>
+    <form class="pl-form" id="pl-form" autocomplete="off">
+      <p class="pl-form-h">새 공부 더하기</p>
+      <label class="sr-only" for="pl-title">할 공부</label>
+      <input class="field" id="pl-title" type="text" maxlength="60" placeholder="예: 수학 문제집 2쪽, 영어 단어 20개">
+      <div class="pl-form-row">
+        <label class="pl-min">시간 <input class="field" id="pl-min" type="number" min="0" max="600" step="5" inputmode="numeric" placeholder="30"> 분</label>
+      </div>
+      <div class="chips pl-days" id="pl-days" role="group" aria-label="할 요일"></div>
+      <button class="btn primary" type="submit">더하기</button>
+    </form>
+    <div class="pl-sum" id="pl-sum"></div>
   </section>
 
   <!-- ======================= 계정 관리 (구글 로그인, 주인만) ======================= -->

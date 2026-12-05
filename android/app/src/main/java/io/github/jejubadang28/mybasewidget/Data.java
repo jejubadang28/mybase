@@ -239,6 +239,18 @@ final class Data {
         // 일정 (캘린더)
         JSONArray evs = data.optJSONArray("events");
         s.put("events", evs == null ? new JSONArray() : evs);
+
+        // 학습 플랜 (요일별 할 공부 + 오늘 한 것)
+        JSONObject plan = data.optJSONObject("plan");
+        if (plan != null) {
+            JSONObject pl = new JSONObject();
+            JSONArray items = plan.optJSONArray("items");
+            pl.put("items", items == null ? new JSONArray() : items);
+            JSONObject done = plan.optJSONObject("done");
+            String today = today();
+            if (done != null && done.optJSONObject(today) != null) pl.put("done", new JSONObject().put(today, done.optJSONObject(today)));
+            s.put("plan", pl);
+        }
         return s;
     }
 

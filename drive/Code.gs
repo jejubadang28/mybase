@@ -105,6 +105,19 @@ function route_(p) {
       return withLock_(function () { return accountSave_(p); });
     case 'accountDelete':
       return withLock_(function () { return accountDelete_(p); });
+    case 'shared': {
+      const f = findFile_(folder_('기록'), 'shared.json');
+      const text = f ? f.getBlob().getDataAsString('UTF-8') : '';
+      return { ok: true, shared: text ? JSON.parse(text) : {} };
+    }
+    case 'sharedSave':
+      return withLock_(function () {
+        const sh = p.shared && typeof p.shared === 'object' ? p.shared : {};
+        const text = JSON.stringify(sh);
+        if (text.length > 200000) return { ok: false, error: '함께 보는 자료가 너무 커요' };
+        writeText_(folder_('기록'), 'shared.json', text);
+        return { ok: true };
+      });
     case 'widgetKey':
       return { ok: true, key: KEY };
     case 'siteKey': {
@@ -179,7 +192,10 @@ function route_(p) {
     }
     case 'readings': {
       const r = readings_(p);
-      if (who.role !== 'owner') { delete r.wordbook; delete r.tests; delete r.streak; }
+      if (who.role !== 'owner') {
+        delete r.wordbook; delete r.tests; delete r.streak;
+        (r.days || []).forEach(function (d) { if (d) { delete d.book; delete d.bookImgKey; } });
+      }
       return r;
     }
     case 'load': {
@@ -243,12 +259,13 @@ function testRebuild() {
 // ===== 구글 로그인과 계정 =====
 // 친구 계정이 할 수 있는 일: true 는 늘, 문자열·배열은 그 메뉴를 허락받았을 때만
 const FRIEND_CAN = {
-  ping: true, me: true, logout: true, load: true, save: true,
+  ping: true, me: true, logout: true, load: true, save: true, shared: true,
   readings: 'reading',
   list: ['files', 'slides'], get: 'slides', siteKey: 'slides',
   tt: 'calendar'
 };
-const MENUS = ['calendar', 'reading', 'files', 'slides'];
+const MENUS = ['calendar', 'reading', 'files', 'slides', 'diary', 'plan'];
+const NEW_MENUS = ['calendar', 'diary', 'plan'];   // 처음 허락할 때 켜 두는 메뉴
 const SESSION_DAYS = 60;
 const MAX_PENDING = 20;
 
@@ -318,7 +335,7 @@ function login_(p) {
       if (!a) {
         const waiting = Object.keys(accs).filter(function (k) { return accs[k].status === 'pending'; }).length;
         if (waiting >= MAX_PENDING) return { ok: false, error: '가입 신청이 너무 많아요. 나중에 다시 해 주세요.' };
-        a = accs[email] = { name: clean_(t.name || email.split('@')[0], 30), status: 'pending', menus: ['calendar'], created: Date.now() };
+        a = accs[email] = { name: clean_(t.name || email.split('@')[0], 30), status: 'pending', menus: NEW_MENUS.slice(), created: Date.now() };
       }
       a.last = Date.now();
       saveAccounts_(accs);

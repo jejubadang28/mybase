@@ -9,19 +9,21 @@ import android.widget.RemoteViewsService;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 위젯의 목록(밀어서 보는 칸들)을 채워 줘요. 칸 내용은 Rows 가 만들어요. */
+/** 위젯 칸 하나의 목록(그 칸 안에서 밀어서 봐요)을 채워 줘요. 줄 내용은 Rows 가 만들어요. */
 public class WidgetService extends RemoteViewsService {
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new Factory(getApplicationContext());
+        return new Factory(getApplicationContext(), intent.getStringExtra(Render.EXTRA_SEC));
     }
 
     static final class Factory implements RemoteViewsFactory {
         private final Context c;
+        private final String sec;
         private List<Rows.Row> rows = new ArrayList<>();
 
-        Factory(Context c) {
+        Factory(Context c, String sec) {
             this.c = c;
+            this.sec = sec == null ? "" : sec;
         }
 
         @Override
@@ -31,7 +33,7 @@ public class WidgetService extends RemoteViewsService {
         @Override
         public void onDataSetChanged() {
             try {
-                rows = Rows.build(c);
+                rows = Rows.rows(c, sec);
             } catch (RuntimeException e) {
                 rows = new ArrayList<>();
             }

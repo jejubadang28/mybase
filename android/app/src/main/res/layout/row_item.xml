@@ -4,10 +4,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingStart="12dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="9dp">
+    android:paddingStart="10dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="4dp">
 
     <TextView
         android:id="@+id/row_title"
@@ -16,16 +16,15 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/w_muted"
-        android:textSize="17sp" />
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/row_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
         android:ellipsize="end"
-        android:lineSpacingExtra="3dp"
-        android:maxLines="30"
+        android:lineSpacingExtra="1dp"
+        android:maxLines="8"
         android:textColor="@color/w_ink"
-        android:textSize="22sp" />
+        android:textSize="14sp" />
 </LinearLayout>
