@@ -2791,9 +2791,14 @@
     drive('accounts').then(function (j) { acList = j.accounts || []; drawAccounts(); })
       .catch(function (e) { box.textContent = ''; emptyMsg(box, '불러오지 못했어요: ' + e.message); });
   }
+  // 드라이브 코드가 예전 것이면 계정 목록에 level 이 없어요(권한 단계·학교 기능이 저장되지 않아요)
+  function oldDriveCode(list) { return (list || []).length && (list || []).every(function (x) { return !('level' in x); }); }
+  var OLD_CODE_MSG = '드라이브 코드가 아직 예전 버전이라 저장되지 않았어요. Apps Script에서 붙여 넣은 뒤 저장하고, 배포 관리 → 연필 → 새 버전으로 배포해 주세요.';
   function acSave(a, patch, msg) {
     drive('accountSave', Object.assign({ email: a.email }, patch)).then(function (j) {
-      acList = j.accounts || acList; drawAccounts(); if (msg) toast(msg);
+      acList = j.accounts || acList; drawAccounts();
+      if (patch.level && oldDriveCode(acList)) { toast(OLD_CODE_MSG, 7000); return; }
+      if (msg) toast(msg);
     }).catch(function (e) { toast('저장하지 못했어요: ' + e.message, 4000); renderAccounts(); });
   }
   function drawAccounts() {
@@ -2801,6 +2806,7 @@
     box.textContent = '';
     markPending(pendingCount());
     if (!acList.length) { emptyMsg(box, '아직 가입 신청이 없어요. 친구에게 사이트 주소를 알려 주고 구글 계정으로 로그인해 보라고 하세요.'); return; }
+    if (oldDriveCode(acList)) box.appendChild(el('p', 'ac-warn', '드라이브 코드가 예전 버전이에요. 자료실·발표 권한 단계와 학교 시간표는 새 코드를 새 버전으로 배포해야 저장돼요.'));
     acList.forEach(function (a) { box.appendChild(acCard(a)); });
   }
   function acCard(a) {

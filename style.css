@@ -1099,3 +1099,5 @@ body.no-plan [data-nav="plan"], body.no-plan a[href="#plan"], body.no-plan #home
 .bk-model-en { margin: 2px 0 4px; font-size: 15.5px; line-height: 1.55; }
 .bk-ask { margin: 10px 0 0; font-size: 13px; }
 .bk-extra .bk-bonus { margin-top: 14px; }
+
+.ac-warn { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #FFF4E5; color: #8A4B00; font-size: 13.5px; line-height: 1.5; }
