@@ -118,7 +118,9 @@
           }
           if (j.status === 'blocked') { msgEl.textContent = '들어올 수 없는 계정이에요'; note.hidden = true; again.hidden = false; return; }
           try {
-            if (localStorage.getItem('mybase-who') !== j.me.email) USER_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+            // 다른 계정이 쓰던 기기면 그 사람 자료를 지워요. 처음 로그인하는 주인은 이 기기에 있던 자료를 그대로 둬요(드라이브와 다시 맞춰요).
+            var prevWho = localStorage.getItem('mybase-who');
+            if (prevWho ? prevWho !== j.me.email : j.me.role !== 'owner') USER_KEYS.forEach(function (k) { localStorage.removeItem(k); });
             localStorage.setItem('mybase-who', j.me.email);
             localStorage.setItem('mybase-session', j.session);
             localStorage.setItem('mybase-me', JSON.stringify(j.me));
