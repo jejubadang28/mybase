@@ -31,6 +31,15 @@ if (!DRIVE_URL && DRIVE_KEY) stop('DRIVE_KEY 만 있고 DRIVE_URL 이 없어요.
 console.log(DRIVE_URL ? '구글 드라이브 연결: 켜짐' : '구글 드라이브 연결: 없음 (이 기기에만 저장)');
 // 구글 로그인: login.json 의 googleClientId(또는 GitHub Variables 의 GOOGLE_CLIENT_ID)가 있으면 사이트 비밀번호 대신 구글 계정으로 들어와요.
 // 이때 사이트 화면에는 드라이브 KEY 를 넣지 않고(세션으로 확인), 나이스 시간표도 드라이브에만 올려요.
+// 드라이브 코드의 답을 읽어요. JSON 이 아니면(구글 오류 화면) 그 화면의 글을 조금 보여 줘요.
+async function driveJson(r) {
+  const text = await r.text();
+  try { return JSON.parse(text); } catch (e) {
+    const t = (text.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
+    const body = text.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    throw new Error('드라이브가 JSON 대신 웹페이지로 답했어요 (HTTP ' + r.status + ') ' + (t ? '[' + t + '] ' : '') + body.slice(0, 240));
+  }
+}
 const loginConf = existsSync('login.json') ? JSON.parse(readFileSync('login.json', 'utf8')) : {};
 const CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || loginConf.googleClientId || '').trim();
 if (CLIENT_ID && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(CLIENT_ID)) stop('GOOGLE_CLIENT_ID 모양이 이상해요. 구글 클라우드에서 받은 "…apps.googleusercontent.com" 으로 끝나는 클라이언트 ID 를 넣어 주세요.');
@@ -48,7 +57,7 @@ async function driveStore() {
       body: JSON.stringify({ action: 'load', key: DRIVE_KEY }),
       signal: AbortSignal.timeout(20000),
     });
-    const j = await r.json();
+    const j = await driveJson(r);
     return j && j.ok && j.data && typeof j.data === 'object' ? j.data : null;
   } catch (e) {
     console.log('드라이브 기록을 읽지 못했어요. data.js 에 적힌 대로 만들어요. (' + ((e && e.message) || e) + ')');
@@ -103,7 +112,7 @@ if (AUTH_MODE) {
       body: JSON.stringify({ action: 'ciPut', key: DRIVE_KEY, clientId: CLIENT_ID, siteHash, tt: ttLive }),
       signal: AbortSignal.timeout(30000),
     });
-    const j = await r.json();
+    const j = await driveJson(r);
     ok = !!(j && j.ok && j.auth === 'ready');
     why = (j && j.error) || (j && j.ok ? '드라이브 코드가 예전 버전이에요' : '답이 없어요');
   } catch (e) {
