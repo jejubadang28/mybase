@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 위젯 틀. 칸(s0~s15)은 '위젯 꾸미기'에서 정한 차례대로 줄(r0~r7)에 두 개씩 채워요. 칸마다 따로 밀어서 봐요. -->
+<!-- 위젯 틀. 칸(s0~s15)은 '위젯 꾸미기'에서 정한 열(왼쪽·오른쪽)에 차례대로 쌓아요. 칸마다 따로 밀어서 봐요. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
@@ -73,644 +73,589 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
+        <!-- 세로 두 열: 왼쪽 s0~s7, 오른쪽 s8~s15. 열 안에서 칸이 위에서부터 쌓여요 -->
         <LinearLayout
             android:id="@+id/rows"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:orientation="vertical">
-
-        <LinearLayout
-            android:id="@+id/r0"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:id="@+id/s0"
+                android:id="@+id/colL"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_margin="3dp"
                 android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/st0"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl0"
+                <LinearLayout
+                    android:id="@+id/s0"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st0"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl0"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s1"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl1"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s2"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl2"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s3"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl3"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s4"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st4"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl4"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s5"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st5"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl5"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s6"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st6"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl6"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/s7"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st7"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl7"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/s1"
+                android:id="@+id/colR"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_margin="3dp"
                 android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/st1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl1"
+                <LinearLayout
+                    android:id="@+id/s8"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/r1"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st8"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/s2"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <ListView
+                        android:id="@+id/sl8"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <TextView
-                    android:id="@+id/st2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl2"
+                <LinearLayout
+                    android:id="@+id/s9"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-            <LinearLayout
-                android:id="@+id/s3"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st9"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/st3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    <ListView
+                        android:id="@+id/sl9"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <ListView
-                    android:id="@+id/sl3"
+                <LinearLayout
+                    android:id="@+id/s10"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/r2"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st10"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/s4"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <ListView
+                        android:id="@+id/sl10"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <TextView
-                    android:id="@+id/st4"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl4"
+                <LinearLayout
+                    android:id="@+id/s11"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-            <LinearLayout
-                android:id="@+id/s5"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st11"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/st5"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    <ListView
+                        android:id="@+id/sl11"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <ListView
-                    android:id="@+id/sl5"
+                <LinearLayout
+                    android:id="@+id/s12"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/r3"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st12"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/s6"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <ListView
+                        android:id="@+id/sl12"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <TextView
-                    android:id="@+id/st6"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl6"
+                <LinearLayout
+                    android:id="@+id/s13"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-            <LinearLayout
-                android:id="@+id/s7"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st13"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/st7"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    <ListView
+                        android:id="@+id/sl13"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <ListView
-                    android:id="@+id/sl7"
+                <LinearLayout
+                    android:id="@+id/s14"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/r4"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
+                    <TextView
+                        android:id="@+id/st14"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/s8"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
+                    <ListView
+                        android:id="@+id/sl14"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
 
-                <TextView
-                    android:id="@+id/st8"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl8"
+                <LinearLayout
+                    android:id="@+id/s15"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_margin="3dp"
                     android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
+                    android:background="@drawable/panel_fill_r2"
+                    android:orientation="vertical"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/st15"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/w_brand"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <ListView
+                        android:id="@+id/sl15"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="1dp"
+                        android:scrollbars="vertical" />
+                </LinearLayout>
             </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/s9"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st9"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl9"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/r5"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/s10"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st10"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl10"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/s11"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st11"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl11"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/r6"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/s12"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st12"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl12"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/s13"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st13"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl13"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/r7"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/s14"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st14"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl14"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/s15"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel_fill_r2"
-                android:orientation="vertical"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/st15"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="@color/w_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/sl15"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="1dp"
-                    android:scrollbars="vertical" />
-            </LinearLayout>
-        </LinearLayout>
 
             <TextView
                 android:id="@+id/empty"

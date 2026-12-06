@@ -25,7 +25,8 @@ import java.util.Map;
 
 /**
  * 위젯을 그려요. '위젯 꾸미기'에서 정한 차례대로 칸을 줄마다 놓아요:
- * 한 줄 칸은 혼자 한 줄, 반 칸은 다음 반 칸과 나란히. 빈 칸은 건너뛰어요.
+ * 세로 두 열: 칸마다 왼쪽·오른쪽 열을 정하고, 열 안에서는 위에서부터 쌓아요(s0~s7 왼쪽, s8~s15 오른쪽).
+ * 빈 칸은 건너뛰고, 한쪽 열이 비면 남은 열이 폭을 다 써요.
  * 안드로이드 12 이상은 칸 안의 줄을 위젯에 바로 넣고(미리보기도 같은 방법), 그 아래는 WidgetService 가 채워요.
  */
 final class Render {
@@ -36,7 +37,8 @@ final class Render {
     private static final int[] SLOT = {R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.s8, R.id.s9, R.id.s10, R.id.s11, R.id.s12, R.id.s13, R.id.s14, R.id.s15};
     private static final int[] SLOT_T = {R.id.st0, R.id.st1, R.id.st2, R.id.st3, R.id.st4, R.id.st5, R.id.st6, R.id.st7, R.id.st8, R.id.st9, R.id.st10, R.id.st11, R.id.st12, R.id.st13, R.id.st14, R.id.st15};
     private static final int[] SLOT_L = {R.id.sl0, R.id.sl1, R.id.sl2, R.id.sl3, R.id.sl4, R.id.sl5, R.id.sl6, R.id.sl7, R.id.sl8, R.id.sl9, R.id.sl10, R.id.sl11, R.id.sl12, R.id.sl13, R.id.sl14, R.id.sl15};
-    private static final int[] ROW = {R.id.r0, R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6, R.id.r7};
+    private static final int[] COL = {R.id.colL, R.id.colR};
+    private static final int PER_COL = 8;
     private static final int[] BG = {R.drawable.bg_r0, R.drawable.bg_r1, R.drawable.bg_r2};
     private static final int[][] PANEL = {
             {R.drawable.panel_fill_r0, R.drawable.panel_fill_r1, R.drawable.panel_fill_r2},
@@ -154,26 +156,25 @@ final class Render {
         List<Config.Panel> vis = new ArrayList<>();
         for (Config.Panel cp : cfg.panels) if (cp.on && panels.containsKey(cp.s)) vis.add(cp);
         for (int s : SLOT) v.setViewVisibility(s, View.GONE);
-        int row = 0, i = 0;
-        float[] weights = new float[ROW.length];
-        while (i < vis.size() && row < ROW.length) {
-            Config.Panel a = vis.get(i);
-            boolean pair = !a.full && i + 1 < vis.size() && !vis.get(i + 1).full;
-            float weight = Config.HEIGHTS[Config.clamp(a.h, Config.HEIGHTS.length)];
-            place(c, v, id, 2 * row, a.s, panels.get(a.s), cfg, isNight, preview);
-            if (pair) {
-                Config.Panel b = vis.get(i + 1);
-                weight = Math.max(weight, Config.HEIGHTS[Config.clamp(b.h, Config.HEIGHTS.length)]);
-                place(c, v, id, 2 * row + 1, b.s, panels.get(b.s), cfg, isNight, preview);
-                i += 2;
-            } else {
-                i += 1;
-            }
-            v.setViewVisibility(ROW[row], View.VISIBLE);
-            weights[row] = weight;
-            row++;
+        // 열마다 차례대로 칸에 놓아요
+        List<List<Config.Panel>> cols = new ArrayList<>();
+        cols.add(new ArrayList<>());
+        cols.add(new ArrayList<>());
+        for (Config.Panel cp : vis) {
+            List<Config.Panel> l = cols.get(Config.clamp(cp.col, 2));
+            if (l.size() < PER_COL) l.add(cp);
         }
-        for (int r = row; r < ROW.length; r++) v.setViewVisibility(ROW[r], View.GONE);
+        int placed = 0;
+        for (int k = 0; k < 2; k++) {
+            List<Config.Panel> l = cols.get(k);
+            v.setViewVisibility(COL[k], l.isEmpty() ? View.GONE : View.VISIBLE);
+            for (int n = 0; n < l.size(); n++) {
+                Config.Panel a = l.get(n);
+                place(c, v, id, k * PER_COL + n, a.s, panels.get(a.s), cfg, isNight, preview);
+                placed++;
+            }
+        }
+        int row = placed;
         boolean any = row > 0;
         v.setViewVisibility(R.id.empty, any ? View.GONE : View.VISIBLE);
         size(v, R.id.empty, t + 1f);
@@ -202,12 +203,17 @@ final class Render {
         // 높이를 정해서, 위젯 크기를 조금 잘못 짐작해도 칸이 넘치지 않고 비율만 조금 달라져요.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && row > 0) {
             float total = heightDp(c, id) - 14f - (cfg.header ? (t + 2f) * 1.5f + 4f : 0f) - (statusOn ? (t - 3f) * 1.5f + 2f : 0f);
-            if (total < 60f) total = 60f;
-            float sum = 0f, min = Float.MAX_VALUE;
-            for (int r = 0; r < row; r++) sum += weights[r];
-            for (int r = 0; r < row; r++) min = Math.min(min, total * weights[r] / sum);
-            for (int r = 0; r < row; r++) {
-                v.setViewLayoutHeight(ROW[r], total * weights[r] / sum - min * 0.5f, TypedValue.COMPLEX_UNIT_DIP);
+            for (int k = 0; k < 2; k++) {
+                List<Config.Panel> l = cols.get(k);
+                if (l.isEmpty()) continue;
+                float avail = Math.max(60f, total - 6f * l.size());   // 칸마다 위아래 여백 3dp
+                float sum = 0f, min = Float.MAX_VALUE;
+                for (Config.Panel a : l) sum += Config.HEIGHTS[Config.clamp(a.h, Config.HEIGHTS.length)];
+                for (Config.Panel a : l) min = Math.min(min, avail * Config.HEIGHTS[Config.clamp(a.h, Config.HEIGHTS.length)] / sum);
+                for (int n = 0; n < l.size(); n++) {
+                    float w = Config.HEIGHTS[Config.clamp(l.get(n).h, Config.HEIGHTS.length)];
+                    v.setViewLayoutHeight(SLOT[k * PER_COL + n], avail * w / sum - min * 0.5f, TypedValue.COMPLEX_UNIT_DIP);
+                }
             }
         }
 

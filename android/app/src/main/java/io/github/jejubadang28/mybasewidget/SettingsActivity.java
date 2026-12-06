@@ -214,7 +214,7 @@ public class SettingsActivity extends Activity {
         controls.addView(seg(new String[]{"보이기", "숨기기"}, cfg.header ? 0 : 1, i -> cfg.header = i == 0));
 
         section("칸 배치");
-        TextView hint = text("위에서부터 차례로 놓여요. 반 칸 두 개가 이어지면 나란히, 한 줄 칸은 혼자 한 줄을 써요. 비어 있는 칸은 위젯에서 저절로 숨어요.", 13, MUTED);
+        TextView hint = text("칸마다 왼쪽·오른쪽 열을 골라요. 열 안에서는 위에서부터 차례로 쌓여요. 한쪽 열을 비우면 남은 열이 폭을 다 써요. 비어 있는 칸은 위젯에서 저절로 숨어요.", 13, MUTED);
         hint.setPadding(0, 0, 0, dp(6));
         controls.addView(hint);
         for (int i = 0; i < cfg.panels.size(); i++) controls.addView(panelCard(i));
@@ -273,7 +273,7 @@ public class SettingsActivity extends Activity {
             LinearLayout opts = new LinearLayout(this);
             opts.setOrientation(LinearLayout.VERTICAL);
             opts.setPadding(dp(4), dp(4), 0, 0);
-            opts.addView(labeled("너비", seg(Config.WIDTH_NAMES, p.full ? 1 : 0, i -> p.full = i == 1)));
+            opts.addView(labeled("열", seg(Config.COL_NAMES, p.col, i -> p.col = i)));
             opts.addView(labeled("높이", seg(Config.HEIGHT_NAMES, p.h, i -> p.h = i)));
             card.addView(opts);
         }

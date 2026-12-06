@@ -30,24 +30,24 @@ final class Config {
     static final int[][] COLORS = {
             {0xFF143D72, 0xFFA8C7FA}, {0xFF1E6B3A, 0xFF8FD6A8}, {0xFF5B3B8C, 0xFFCDB6F5},
             {0xFFA34A00, 0xFFFFB680}, {0xFFA3285E, 0xFFF6A5C8}, {0xFF1B1F24, 0xFFE8EAED}};
-    static final String[] WIDTH_NAMES = {"반 칸", "한 줄"};
+    static final String[] COL_NAMES = {"왼쪽", "오른쪽"};
     static final String[] HEIGHT_NAMES = {"작게", "보통", "크게"};
     static final float[] HEIGHTS = {0.6f, 1f, 1.6f};
 
     static final class Panel {
         String s;
         boolean on = true;
-        boolean full = false;
+        int col = 0;   // 0 왼쪽 열, 1 오른쪽 열
         int h = 1;
 
-        Panel(String s, boolean full, int h) {
+        Panel(String s, int col, int h) {
             this.s = s;
-            this.full = full;
+            this.col = col;
             this.h = h;
         }
 
         Panel copy() {
-            Panel p = new Panel(s, full, h);
+            Panel p = new Panel(s, col, h);
             p.on = on;
             return p;
         }
@@ -58,15 +58,15 @@ final class Config {
     boolean header = true;
     String name = "";
 
-    /** 빠른 시작: 칸 구성만 바꾸고 글자·모양은 그대로 둬요. {칸, 한 줄(1)/반 칸(0), 높이} */
+    /** 빠른 시작: 칸 구성만 바꾸고 글자·모양은 그대로 둬요. {칸, 열(0 왼쪽 · 1 오른쪽), 높이} */
     static final String[] PRESET_NAMES = {"전체", "메모", "수업·일정", "단어", "학습 플랜", "공부 현황"};
     private static final String[][] PRESETS = {
             {},
-            {"memo:1:1"},
-            {"classes:1:1", "sched:1:1"},
-            {"words:1:1", "ko:1:0"},
-            {"plan:1:1"},
-            {"study:1:1", "plan:1:1"}};
+            {"memo:0:1"},
+            {"classes:0:1", "sched:1:1"},
+            {"words:0:1", "ko:1:1"},
+            {"plan:0:1"},
+            {"study:0:1", "plan:1:1"}};
 
     void preset(int k) {
         if (k <= 0 || k >= PRESETS.length) {
@@ -77,7 +77,7 @@ final class Config {
         List<Panel> next = new ArrayList<>();
         for (String spec : PRESETS[k]) {
             String[] x = spec.split(":");
-            next.add(new Panel(x[0], "1".equals(x[1]), Integer.parseInt(x[2])));
+            next.add(new Panel(x[0], Integer.parseInt(x[1]), Integer.parseInt(x[2])));
         }
         for (Panel d : defaults().panels) {
             boolean has = false;
@@ -109,18 +109,23 @@ final class Config {
         return s;
     }
 
-    /** 처음 모양: 칸마다 한 줄씩 위아래로 쌓아요(사용자: "최대한 세로, 가로는 매우 불편"). 반 칸은 꾸미기에서 고를 수 있어요. */
+    /** 처음 모양: 세로 두 열(사용자: "세로로 두 열로"). 왼쪽 공지·수업·일정·학습 플랜, 오른쪽 메모·공부 현황·오늘의 단어·우리말 */
     static Config defaults() {
         Config c = new Config();
-        c.panels.add(new Panel("notice", true, 0));
-        c.panels.add(new Panel("classes", true, 1));
-        c.panels.add(new Panel("sched", true, 1));
-        c.panels.add(new Panel("plan", true, 1));
-        c.panels.add(new Panel("memo", true, 1));
-        c.panels.add(new Panel("study", true, 1));
-        c.panels.add(new Panel("words", true, 1));
-        c.panels.add(new Panel("ko", true, 0));
+        c.panels.add(new Panel("notice", 0, 0));
+        c.panels.add(new Panel("classes", 0, 1));
+        c.panels.add(new Panel("sched", 0, 1));
+        c.panels.add(new Panel("plan", 0, 1));
+        c.panels.add(new Panel("memo", 1, 1));
+        c.panels.add(new Panel("study", 1, 1));
+        c.panels.add(new Panel("words", 1, 1));
+        c.panels.add(new Panel("ko", 1, 0));
         return c;
+    }
+
+    static int defaultCol(String s) {
+        Panel p = find(defaults(), s);
+        return p == null ? 0 : p.col;
     }
 
     float text() {
@@ -153,9 +158,9 @@ final class Config {
         try {
             JSONArray arr = new JSONArray();
             for (Panel p : panels) {
-                arr.put(new JSONObject().put("s", p.s).put("on", p.on).put("full", p.full).put("h", p.h));
+                arr.put(new JSONObject().put("s", p.s).put("on", p.on).put("col", p.col).put("h", p.h));
             }
-            o.put("v", 2).put("panels", arr).put("size", size).put("round", round).put("bg", bg)
+            o.put("v", 3).put("panels", arr).put("size", size).put("round", round).put("bg", bg)
                     .put("panel", panel).put("color", color).put("header", header).put("name", name == null ? "" : name);
         } catch (JSONException ignored) {
         }
@@ -172,12 +177,13 @@ final class Config {
             if (x == null) continue;
             String s = x.optString("s");
             if (find(c, s) != null || find(d, s) == null) continue;   // 모르는 칸·겹친 칸은 빼요
-            Panel p = new Panel(s, x.optBoolean("full"), clamp(x.optInt("h", 1), HEIGHTS.length));
+            // v3 부터 열(col). 예전 설정(반 칸·한 줄)은 처음 모양의 열로 옮겨요
+            int col = o.optInt("v", 1) >= 3 ? clamp(x.optInt("col", 0), 2) : defaultCol(s);
+            Panel p = new Panel(s, col, clamp(x.optInt("h", 1), HEIGHTS.length));
             p.on = x.optBoolean("on", true);
             c.panels.add(p);
         }
         for (Panel p : d.panels) if (find(c, p.s) == null) c.panels.add(p.copy());   // 새로 생긴 칸은 끝에
-        if (o.optInt("v", 1) < 2) for (Panel p : c.panels) p.full = true;   // 1.13: 예전 반 칸 모양을 한 번만 세로로 바꿔요
         c.size = clamp(o.optInt("size", 2), SIZES.length);
         c.round = clamp(o.optInt("round", 2), ROUND_NAMES.length);
         c.bg = clamp(o.optInt("bg", 0), BG_ALPHA.length);
