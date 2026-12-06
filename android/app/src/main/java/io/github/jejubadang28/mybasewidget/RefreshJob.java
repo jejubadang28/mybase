@@ -61,6 +61,10 @@ public class RefreshJob extends JobService {
                 try {
                     Data.refresh(app);
                     Render.updateAll(app);
+                    try {
+                        Updater.background(app);   // 6시간에 한 번 새 버전 알아보기
+                    } catch (RuntimeException ignored) {
+                    }
                 } finally {
                     if (pr != null) pr.finish();
                 }

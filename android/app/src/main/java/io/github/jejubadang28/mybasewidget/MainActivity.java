@@ -1,6 +1,8 @@
 package io.github.jejubadang28.mybasewidget;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -24,6 +26,11 @@ import java.util.Locale;
 /** 위젯 앱 첫 화면: 연결 상태, 위젯 놓기, 새로 고치기. 사이트의 '위젯 연결' 버튼도 여기로 와요. */
 public class MainActivity extends Activity {
     static final String APK = "https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk";
+    static final String EXTRA_UPDATE = "update";
+
+    private TextView updLine;
+    private Button updBtn;
+    private boolean updBusy;
     private TextView status;
 
     private int dp(int v) {
@@ -53,6 +60,10 @@ public class MainActivity extends Activity {
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         box.addView(title);
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
 
         status = new TextView(this);
         status.setTextSize(15);
@@ -86,16 +97,16 @@ public class MainActivity extends Activity {
                 try { startActivity(Render.siteIntent(MainActivity.this, "")); } catch (RuntimeException e) { toast("MY BASE를 열지 못했어요"); }
             }
         }));
-        box.addView(button("위젯 앱 새 버전 받기", new View.OnClickListener() {
+        // 업데이트: 새 버전이 있으면 이 단추로 바로 설치해요 (사이트에 가서 받을 필요 없음)
+        updLine = new TextView(this);
+        updLine.setTextSize(14);
+        updLine.setPadding(0, dp(14), 0, 0);
+        box.addView(updLine);
+        updBtn = button("새 버전 확인", new View.OnClickListener() {
             @Override
-            public void onClick(View v) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK)));
-                } catch (RuntimeException e) {
-                    toast("브라우저를 열지 못했어요");
-                }
-            }
-        }));
+            public void onClick(View v) { startUpdate(true); }
+        });
+        box.addView(updBtn);
 
         TextView help = new TextView(this);
         help.setTextSize(14);
@@ -133,11 +144,30 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Updater.foreground = true;
         showStatus();
         showWidgets();
+        showUpdate();
+        if (System.currentTimeMillis() - Data.prefs(this).getLong("updCheckAt", 0) > 10 * 60000L) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    Updater.latest(getApplicationContext());
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() { showUpdate(); }
+                    });
+                }
+            }).start();
+        }
     }
 
     private void handle(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_UPDATE, false)) {
+            intent.removeExtra(EXTRA_UPDATE);
+            startUpdate(true);
+            return;
+        }
         Uri d = intent == null ? null : intent.getData();
         if (d == null || !"mybasewidget".equals(d.getScheme())) return;
         String u = d.getQueryParameter("u"), k = d.getQueryParameter("k"), t = d.getQueryParameter("t");
@@ -172,6 +202,72 @@ public class MainActivity extends Activity {
                         showStatus();
                         String err = Data.prefs(app).getString("err", null);
                         toast(err == null ? "새로 고쳤어요" : err);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Updater.foreground = false;
+    }
+
+    private void showUpdate() {
+        if (updLine == null) return;
+        SharedPreferences p = Data.prefs(this);
+        if (updBusy) {
+            updLine.setText("새 버전을 받는 중이에요…");
+            updBtn.setEnabled(false);
+            return;
+        }
+        updBtn.setEnabled(true);
+        if (Updater.newer(this)) {
+            updLine.setText("새 버전 " + p.getString("updName", "") + "이 있어요 (지금 " + version() + ")"
+                    + (Updater.canSilent(this) ? "\n다음부터는 저절로 깔려요." : "\n누르면 받아서 설치 화면을 열어요. 처음 한 번은 '이 출처 허용'을 켜 주세요."));
+            updBtn.setText("새 버전 " + p.getString("updName", "") + " 설치");
+        } else {
+            long at = p.getLong("updCheckAt", 0);
+            updLine.setText("최신 버전이에요 (" + version() + ")" + (at > 0 ? " · " + new SimpleDateFormat("M월 d일 HH:mm", Locale.KOREAN).format(new Date(at)) + " 확인" : ""));
+            updBtn.setText("새 버전 확인");
+        }
+    }
+
+    /** 새 버전이 있으면 받아서 설치를 맡겨요(확인 화면은 Updater.UpdateReceiver 가 띄워요). */
+    private void startUpdate(final boolean checkFirst) {
+        if (updBusy) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls() && Updater.newer(this)) {
+            toast("이 앱의 '이 출처 허용'을 켜고 돌아와 주세요");
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException ignored) {
+            }
+            return;
+        }
+        updBusy = true;
+        showUpdate();
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                if (checkFirst) Updater.latest(app);
+                String err = null;
+                boolean go = Updater.newer(app);
+                if (go) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !app.getPackageManager().canRequestPackageInstalls()) go = false;
+                    else err = Updater.install(app, Updater.canSilent(app));
+                }
+                final boolean went = go;
+                final String e = err;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updBusy = false;
+                        showUpdate();
+                        if (e != null) toast("업데이트하지 못했어요: " + e);
+                        else if (!went && !Updater.newer(MainActivity.this)) toast("최신 버전이에요");
+                        else if (!went) startUpdate(false);   // 허용 설정으로 보내요
                     }
                 });
             }

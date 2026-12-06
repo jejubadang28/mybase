@@ -77,4 +77,7 @@ jobs:
               --notes "폰에서 mybase-widget.apk 를 받아 설치해요. 설치한 뒤 MY BASE 앱 → 나 → 위젯 연결을 눌러요."
           fi
           gh release upload widget mybase-widget.apk --clobber
+          # 위젯 앱이 스스로 업데이트할 때 보는 최신 버전 (APK 를 올린 다음에 올려요)
+          printf '{"code":%s,"name":"1.%s"}\n' "${{ github.run_number }}" "${{ github.run_number }}" > version.json
+          gh release upload widget version.json --clobber
           echo "버전 1.${{ github.run_number }} 올림"
