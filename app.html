@@ -383,22 +383,73 @@
   </section>
 
   <!-- ======================= 다이어리 ======================= -->
+  <!-- 다이어리: 한눈에 보기(달력 · 목록) -->
   <section class="view narrow" data-view="diary" data-title="다이어리" aria-labelledby="dy-h" hidden>
-    <div class="page-head">
-      <h1 id="dy-h">다이어리</h1>
-      <p class="muted">나만 볼 수 있어요. 적는 대로 저절로 저장돼요.</p>
+    <div class="page-head dy-head">
+      <div>
+        <h1 id="dy-h">다이어리</h1>
+        <p class="muted">나만 볼 수 있어요</p>
+      </div>
+      <div class="seg sm dy-mode" role="group" aria-label="보기 방식">
+        <button type="button" id="dy-m-cal" aria-pressed="true">달력</button>
+        <button type="button" id="dy-m-list" aria-pressed="false">목록</button>
+      </div>
     </div>
+    <div id="dy-cal-box">
+      <div class="dy-month">
+        <button class="icon-btn" type="button" id="dy-mprev" aria-label="지난달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span id="dy-mlabel" aria-live="polite"></span>
+        <button class="icon-btn" type="button" id="dy-mnext" aria-label="다음 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="dy-week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+      <div class="dy-grid" id="dy-grid"></div>
+      <p class="dy-legend"><span class="dy-dot" aria-hidden="true"></span>먹은 것을 적은 날</p>
+      <div class="dy-peek" id="dy-peek"></div>
+    </div>
+    <div id="dy-list-box" hidden>
+      <a class="dy-new" id="dy-new" href="#diary">오늘 일기 쓰기</a>
+      <div id="dy-months"></div>
+    </div>
+  </section>
+
+  <!-- 다이어리: 하루 (일기 | 먹은 것 탭) -->
+  <section class="view narrow" data-view="diary-day" data-title="다이어리" aria-labelledby="dd-h" hidden>
+    <h1 class="sr-only" id="dd-h">하루 일기</h1>
+    <a class="text-btn dy-back" href="#diary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>다이어리</a>
     <div class="dy-nav">
       <button class="icon-btn" type="button" id="dy-prev" aria-label="전날"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button class="dy-date" type="button" id="dy-date"></button>
       <button class="icon-btn" type="button" id="dy-next" aria-label="다음 날"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
-    <div class="chips dy-moods" id="dy-moods" role="group" aria-label="오늘 기분"></div>
-    <label class="sr-only" for="dy-text">일기</label>
-    <textarea class="field dy-text" id="dy-text" rows="9" placeholder="오늘 있었던 일, 느낀 점, 내일 하고 싶은 것"></textarea>
+    <div class="dy-tabs" role="tablist" aria-label="이 날 일기">
+      <button type="button" role="tab" id="dy-t-write" aria-controls="dy-p-write" aria-selected="true">일기</button>
+      <button type="button" role="tab" id="dy-t-food" aria-controls="dy-p-food" aria-selected="false">먹은 것<span id="dy-food-n"></span></button>
+    </div>
+    <div id="dy-p-write" role="tabpanel" aria-labelledby="dy-t-write">
+      <div class="chips dy-moods" id="dy-moods" role="group" aria-label="오늘 기분"></div>
+      <label class="sr-only" for="dy-text">일기</label>
+      <textarea class="field dy-text" id="dy-text" rows="10" placeholder="오늘 있었던 일, 느낀 점, 내일 하고 싶은 것"></textarea>
+    </div>
+    <div id="dy-p-food" role="tabpanel" aria-labelledby="dy-t-food" hidden>
+      <p class="muted dy-food-hint">아침·점심·저녁·기타마다 무엇을 먹었는지, 언제·어디서·누구와·왜 그렇게 먹었는지 한 칸에 다 적어요.</p>
+      <div class="dy-meal">
+        <label class="dy-meal-l" for="dy-meal-b">아침</label>
+        <textarea class="field dy-meal-t" id="dy-meal-b" rows="3" data-meal="b" placeholder="무엇을, 언제·어디서·누구와·왜 그렇게 먹었는지"></textarea>
+      </div>
+      <div class="dy-meal">
+        <label class="dy-meal-l" for="dy-meal-l">점심</label>
+        <textarea class="field dy-meal-t" id="dy-meal-l" rows="3" data-meal="l" placeholder="무엇을, 언제·어디서·누구와·왜 그렇게 먹었는지"></textarea>
+      </div>
+      <div class="dy-meal">
+        <label class="dy-meal-l" for="dy-meal-d">저녁</label>
+        <textarea class="field dy-meal-t" id="dy-meal-d" rows="3" data-meal="d" placeholder="무엇을, 언제·어디서·누구와·왜 그렇게 먹었는지"></textarea>
+      </div>
+      <div class="dy-meal">
+        <label class="dy-meal-l" for="dy-meal-e">기타 (간식·야식)</label>
+        <textarea class="field dy-meal-t" id="dy-meal-e" rows="3" data-meal="e" placeholder="무엇을, 언제·어디서·누구와·왜 그렇게 먹었는지"></textarea>
+      </div>
+    </div>
     <p class="dy-saved muted" id="dy-saved" aria-live="polite"></p>
-    <h2 class="dy-past-h">지난 일기</h2>
-    <ul class="dy-past" id="dy-past"></ul>
   </section>
 
   <!-- ======================= 학습 플랜 ======================= -->
