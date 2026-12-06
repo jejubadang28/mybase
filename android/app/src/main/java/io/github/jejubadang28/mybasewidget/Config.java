@@ -56,6 +56,53 @@ final class Config {
     final List<Panel> panels = new ArrayList<>();
     int size = 2, round = 2, bg = 0, panel = 0, color = 0;
     boolean header = true;
+    String name = "";
+
+    /** 빠른 시작: 칸 구성만 바꾸고 글자·모양은 그대로 둬요. {칸, 한 줄(1)/반 칸(0), 높이} */
+    static final String[] PRESET_NAMES = {"전체", "메모", "수업·일정", "단어", "학습 플랜", "공부 현황"};
+    private static final String[][] PRESETS = {
+            {},
+            {"memo:1:1"},
+            {"classes:0:1", "sched:0:1"},
+            {"words:1:1", "ko:1:0"},
+            {"plan:1:1"},
+            {"study:0:1", "plan:0:1"}};
+
+    void preset(int k) {
+        if (k <= 0 || k >= PRESETS.length) {
+            panels.clear();
+            for (Panel p : defaults().panels) panels.add(p.copy());
+            return;
+        }
+        List<Panel> next = new ArrayList<>();
+        for (String spec : PRESETS[k]) {
+            String[] x = spec.split(":");
+            next.add(new Panel(x[0], "1".equals(x[1]), Integer.parseInt(x[2])));
+        }
+        for (Panel d : defaults().panels) {
+            boolean has = false;
+            for (Panel p : next) if (p.s.equals(d.s)) has = true;
+            if (!has) {
+                Panel off = d.copy();
+                off.on = false;
+                next.add(off);
+            }
+        }
+        panels.clear();
+        panels.addAll(next);
+    }
+
+    /** 내 위젯 목록에 보일 이름: 정한 이름, 없으면 켠 칸들 */
+    String title() {
+        if (name != null && !name.trim().isEmpty()) return name.trim();
+        StringBuilder sb = new StringBuilder();
+        for (Panel p : panels) {
+            if (!p.on) continue;
+            if (sb.length() > 0) sb.append("·");
+            sb.append(label(p.s));
+        }
+        return sb.length() == 0 ? "빈 위젯" : sb.toString();
+    }
 
     static String label(String s) {
         for (int i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].equals(s)) return LABELS[i];
@@ -97,6 +144,7 @@ final class Config {
         c.panel = panel;
         c.color = color;
         c.header = header;
+        c.name = name;
         return c;
     }
 
@@ -108,7 +156,7 @@ final class Config {
                 arr.put(new JSONObject().put("s", p.s).put("on", p.on).put("full", p.full).put("h", p.h));
             }
             o.put("v", 1).put("panels", arr).put("size", size).put("round", round).put("bg", bg)
-                    .put("panel", panel).put("color", color).put("header", header);
+                    .put("panel", panel).put("color", color).put("header", header).put("name", name == null ? "" : name);
         } catch (JSONException ignored) {
         }
         return o;
@@ -135,6 +183,7 @@ final class Config {
         c.panel = clamp(o.optInt("panel", 0), PANEL_NAMES.length);
         c.color = clamp(o.optInt("color", 0), COLORS.length);
         c.header = o.optBoolean("header", true);
+        c.name = o.optString("name", "");
         return c;
     }
 
@@ -143,7 +192,7 @@ final class Config {
         return null;
     }
 
-    /** 그 위젯의 모양. 따로 정한 것이 없으면 마지막으로 저장한 모양, 그것도 없으면 처음 모양. */
+    /** 그 위젯의 모양. 따로 정한 것이 없으면 앞으로 놓을 위젯 모양(cfg), 그것도 없으면 처음 모양. */
     static Config load(Context ctx, int widgetId) {
         SharedPreferences p = Data.prefs(ctx);
         String s = widgetId > 0 ? p.getString("cfg_" + widgetId, null) : null;
@@ -151,16 +200,10 @@ final class Config {
         return s == null ? defaults() : fromJson(Data.parse(s));
     }
 
-    /** 그 위젯에 저장해요(widgetId 가 0 이하면 모든 위젯). 새로 놓을 위젯도 이 모양을 써요. */
-    void save(Context ctx, int widgetId, int[] allIds) {
+    /** 그 위젯에만 저장해요. 위젯이 하나도 없을 때(widgetId 0)는 앞으로 놓을 위젯의 처음 모양으로 저장해요. */
+    void save(Context ctx, int widgetId) {
         String json = toJson().toString();
-        SharedPreferences.Editor ed = Data.prefs(ctx).edit().putString("cfg", json);
-        if (widgetId > 0) {
-            ed.putString("cfg_" + widgetId, json);
-        } else if (allIds != null) {
-            for (int id : allIds) ed.putString("cfg_" + id, json);
-        }
-        ed.commit();
+        Data.prefs(ctx).edit().putString(widgetId > 0 ? "cfg_" + widgetId : "cfg", json).commit();
     }
 
     static void forget(Context ctx, int[] ids) {

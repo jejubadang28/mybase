@@ -11,7 +11,10 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -45,6 +48,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         widgetId = getIntent() == null ? 0 : getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+        placing = getIntent() != null && AppWidgetManager.ACTION_APPWIDGET_CONFIGURE.equals(getIntent().getAction());
         if (widgetId > 0) {
             // 홈 화면이 위젯을 놓으면서 연 경우에도 그냥 닫으면 위젯이 놓이게 해요
             setResult(RESULT_OK, new android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
@@ -101,12 +105,23 @@ public class SettingsActivity extends Activity {
     }
 
     private void save() {
-        int[] ids = Render.ids(this);
-        cfg.save(this, widgetId, ids);
+        cfg.save(this, widgetId);
+        saved = true;
         Render.updateAll(getApplicationContext());
-        Toast.makeText(this, ids.length == 0 ? "저장했어요. 위젯을 놓으면 이 모양으로 나와요" : "위젯에 적용했어요", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, widgetId > 0 ? "'" + cfg.title() + "' 위젯에 적용했어요" : "저장했어요. 새로 놓는 위젯이 이 모양으로 시작해요", Toast.LENGTH_LONG).show();
         finish();
     }
+
+    private boolean saved;
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // 위젯을 놓으면서 열렸다가 저장 없이 닫혀도, 새 위젯이 빈 채로 남지 않게 한 번 그려요
+        if (!saved && placing) Render.updateAll(getApplicationContext());
+    }
+
+    private boolean placing;
 
     // ---------- 미리보기 ----------
     private void refresh() {
@@ -148,12 +163,9 @@ public class SettingsActivity extends Activity {
     // ---------- 고르는 칸들 ----------
     private void drawControls() {
         controls.removeAllViews();
-        int n = Render.ids(this).length;
-        String target = getIntent() != null && getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0) > 0
-                ? "이 위젯에 적용해요."
-                : n == 0 ? "앞으로 놓을 위젯에 적용해요."
-                : n == 1 ? "홈 화면의 위젯에 적용해요."
-                : "홈 화면의 위젯 " + n + "개에 모두 적용해요. 위젯마다 다르게 하려면 위젯을 길게 눌러 설정(연필)을 눌러요.";
+        String target = widgetId > 0
+                ? "이 위젯에만 적용해요. 위젯을 여러 개 놓고 저마다 다르게 꾸밀 수 있어요."
+                : "아직 홈 화면에 위젯이 없어요. 저장하면 새로 놓는 위젯이 이 모양으로 시작해요.";
         TextView head = text("위젯 꾸미기", 22, INK);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setPadding(0, dp(8), 0, 0);
@@ -161,6 +173,32 @@ public class SettingsActivity extends Activity {
         TextView sub = text(target, 13, MUTED);
         sub.setPadding(0, dp(2), 0, dp(4));
         controls.addView(sub);
+
+        section("이름 (내 위젯 목록에서 구분해요)");
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint(cfg.title());
+        name.setText(cfg.name);
+        name.setTextSize(15);
+        name.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                cfg.name = s.toString().trim();
+            }
+        });
+        controls.addView(name);
+
+        section("빠른 시작 (칸 구성만 바꿔요)");
+        controls.addView(seg(Config.PRESET_NAMES, -1, i -> {
+            cfg.preset(i);
+            controls.post(this::drawControls);
+        }));
 
         section("글자 크기");
         controls.addView(seg(Config.SIZE_NAMES, cfg.size, i -> cfg.size = i));

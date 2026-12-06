@@ -1,6 +1,7 @@
 package io.github.jejubadang28.mybasewidget;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -58,15 +59,19 @@ public class MainActivity extends Activity {
         status.setPadding(0, dp(12), 0, dp(8));
         box.addView(status);
 
-        box.addView(button("홈 화면에 위젯 놓기", new View.OnClickListener() {
+        // 내 위젯: 홈 화면에 놓은 위젯마다 따로 꾸며요
+        TextView mine = new TextView(this);
+        mine.setText("내 위젯");
+        mine.setTextSize(17);
+        mine.setTypeface(Typeface.DEFAULT_BOLD);
+        mine.setPadding(0, dp(12), 0, dp(4));
+        box.addView(mine);
+        widgets = new LinearLayout(this);
+        widgets.setOrientation(LinearLayout.VERTICAL);
+        box.addView(widgets);
+        box.addView(button("새 위젯 놓기 (놓은 뒤 바로 꾸며요)", new View.OnClickListener() {
             @Override
             public void onClick(View v) { pinWidget(); }
-        }));
-        box.addView(button("위젯 꾸미기 (칸 배치·글자 크기·모양)", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
-            }
         }));
         box.addView(button("지금 새로 고치기", new View.OnClickListener() {
             @Override
@@ -99,12 +104,13 @@ public class MainActivity extends Activity {
         help.setText("처음 한 번만\n"
                 + "1. 홈 화면의 MY BASE 앱을 열어요.\n"
                 + "2. 자기 구글 계정으로 로그인한 채 오른쪽 위 '나' → '위젯 연결'을 눌러요. 이 앱이 열리면서 그 계정으로 연결돼요.\n"
-                + "3. '홈 화면에 위젯 놓기'를 누르거나, 홈 화면을 길게 눌러 위젯 → MY BASE 위젯을 골라요.\n\n"
+                + "3. '새 위젯 놓기'를 누르거나, 홈 화면을 길게 눌러 위젯 → MY BASE 위젯을 골라요. 놓으면 꾸미기 화면이 열려요.\n\n"
                 + "위젯에서\n"
                 + "• 칸마다 따로 위아래로 밀어 봐요. 비어 있는 칸은 저절로 숨어요.\n"
                 + "• 그 계정의 메모·일정·학습 플랜과, 허락받은 메뉴(아침 읽기 등)만 나와요.\n"
                 + "• 칸을 누르면 MY BASE의 그 화면이 열려요. 우리말 칸은 누르면 다음 말로 넘어가요.\n"
-                + "• '위젯 꾸미기'에서 칸 차례·너비·높이, 글자 크기, 모서리, 바탕, 색을 바꿔요. 위젯을 길게 눌러 설정(연필)을 눌러도 돼요(그 위젯만).\n"
+                + "• 위젯을 여러 개 놓고 저마다 다르게 꾸밀 수 있어요(메모만, 수업·일정만, 단어만 …). '내 위젯'의 꾸미기나, 위젯을 길게 눌러 설정(연필)으로 고쳐요.\n"
+                + "• 크기가 같은 위젯 여러 개를 겹치면(폰이 지원할 때) 홈 화면처럼 옆으로 밀어 넘겨 봐요.\n"
                 + "• 위젯 모서리를 길게 눌러 끌면 크기를 바꿀 수 있어요.\n"
                 + "• ↻ 를 누르면 바로 새로 고쳐요. 그냥 두면 한 시간쯤마다 새로 고쳐요.");
         box.addView(help);
@@ -128,6 +134,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         showStatus();
+        showWidgets();
     }
 
     private void handle(Intent intent) {
@@ -197,10 +204,42 @@ public class MainActivity extends Activity {
         }
     }
 
+    private LinearLayout widgets;
+
+    /** 홈 화면에 놓은 위젯 목록. 누르면 그 위젯만 꾸며요. */
+    private void showWidgets() {
+        if (widgets == null) return;
+        widgets.removeAllViews();
+        int[] ids = Render.ids(this);
+        if (ids.length == 0) {
+            TextView t = new TextView(this);
+            t.setText("아직 홈 화면에 놓은 위젯이 없어요.");
+            t.setTextSize(14);
+            t.setPadding(0, dp(2), 0, dp(4));
+            widgets.addView(t);
+            return;
+        }
+        for (int k = 0; k < ids.length; k++) {
+            final int id = ids[k];
+            Config c = Config.load(this, id);
+            widgets.addView(button((k + 1) + ". " + c.title() + "  ·  꾸미기", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, SettingsActivity.class)
+                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
+                }
+            }));
+        }
+    }
+
     private void pinWidget() {
         AppWidgetManager m = getSystemService(AppWidgetManager.class);
         if (m != null && m.isRequestPinAppWidgetSupported()) {
-            m.requestPinAppWidget(new ComponentName(this, WidgetProvider.class), null, null);
+            // 놓이면 그 위젯 번호를 실어 꾸미기 화면을 열어요
+            Intent cb = new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent done = PendingIntent.getActivity(this, 50, cb,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            m.requestPinAppWidget(new ComponentName(this, WidgetProvider.class), null, done);
         } else {
             toast("홈 화면을 길게 눌러 위젯 → MY BASE 위젯을 골라 주세요");
         }
