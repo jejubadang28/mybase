@@ -63,10 +63,10 @@ final class Config {
     private static final String[][] PRESETS = {
             {},
             {"memo:1:1"},
-            {"classes:0:1", "sched:0:1"},
+            {"classes:1:1", "sched:1:1"},
             {"words:1:1", "ko:1:0"},
             {"plan:1:1"},
-            {"study:0:1", "plan:0:1"}};
+            {"study:1:1", "plan:1:1"}};
 
     void preset(int k) {
         if (k <= 0 || k >= PRESETS.length) {
@@ -109,16 +109,16 @@ final class Config {
         return s;
     }
 
-    /** 처음 모양: 1.8 과 같아요 (공지와 우리말은 한 줄, 나머지는 반 칸 두 개씩) */
+    /** 처음 모양: 칸마다 한 줄씩 위아래로 쌓아요(사용자: "최대한 세로, 가로는 매우 불편"). 반 칸은 꾸미기에서 고를 수 있어요. */
     static Config defaults() {
         Config c = new Config();
         c.panels.add(new Panel("notice", true, 0));
-        c.panels.add(new Panel("classes", false, 1));
-        c.panels.add(new Panel("sched", false, 1));
-        c.panels.add(new Panel("plan", false, 1));
-        c.panels.add(new Panel("memo", false, 1));
-        c.panels.add(new Panel("study", false, 1));
-        c.panels.add(new Panel("words", false, 1));
+        c.panels.add(new Panel("classes", true, 1));
+        c.panels.add(new Panel("sched", true, 1));
+        c.panels.add(new Panel("plan", true, 1));
+        c.panels.add(new Panel("memo", true, 1));
+        c.panels.add(new Panel("study", true, 1));
+        c.panels.add(new Panel("words", true, 1));
         c.panels.add(new Panel("ko", true, 0));
         return c;
     }
@@ -155,7 +155,7 @@ final class Config {
             for (Panel p : panels) {
                 arr.put(new JSONObject().put("s", p.s).put("on", p.on).put("full", p.full).put("h", p.h));
             }
-            o.put("v", 1).put("panels", arr).put("size", size).put("round", round).put("bg", bg)
+            o.put("v", 2).put("panels", arr).put("size", size).put("round", round).put("bg", bg)
                     .put("panel", panel).put("color", color).put("header", header).put("name", name == null ? "" : name);
         } catch (JSONException ignored) {
         }
@@ -177,6 +177,7 @@ final class Config {
             c.panels.add(p);
         }
         for (Panel p : d.panels) if (find(c, p.s) == null) c.panels.add(p.copy());   // 새로 생긴 칸은 끝에
+        if (o.optInt("v", 1) < 2) for (Panel p : c.panels) p.full = true;   // 1.13: 예전 반 칸 모양을 한 번만 세로로 바꿔요
         c.size = clamp(o.optInt("size", 2), SIZES.length);
         c.round = clamp(o.optInt("round", 2), ROUND_NAMES.length);
         c.bg = clamp(o.optInt("bg", 0), BG_ALPHA.length);

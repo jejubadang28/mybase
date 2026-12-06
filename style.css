@@ -1033,9 +1033,10 @@ body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is
 .dy-cell.sun .n { color: var(--danger); }
 .dy-cell .e { font-size: 17px; line-height: 1; height: 18px; }
 .dy-dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: var(--mark-line); }
-.dy-cell .dy-dot { visibility: hidden; }
-.dy-cell.meal .dy-dot { visibility: visible; }
+.dy-dot.ai { background: var(--link); }
+.dy-dots { display: flex; gap: 3px; height: 6px; }
 .dy-legend { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 12px; font-size: 12px; color: var(--muted); }
+.dy-legend .dy-dot.ai { margin-left: 10px; }
 .dy-peek { border: 1px solid var(--line2); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .dy-peek-top { display: flex; align-items: center; gap: 10px; }
 .dy-peek-e { font-size: 24px; line-height: 1; }
@@ -1082,6 +1083,15 @@ body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is
 .dy-meal { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
 .dy-meal-l { display: block; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
 .dy-meal-t { width: 100%; resize: vertical; min-height: 84px; font-size: 15px; line-height: 1.7; }
+.dy-chip.ai { background: var(--tint); color: var(--brand); }
+.dy-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.dy-ai { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 10px 14px; margin-bottom: 10px; }
+.dy-ai-head { display: flex; align-items: center; gap: 8px; }
+.dy-ai-no { width: 24px; height: 24px; flex: none; border-radius: 12px; background: var(--brand); color: var(--on-brand); font-family: var(--font-num); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.dy-ai-tt { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dy-ai-t { width: 100%; margin-top: 8px; resize: vertical; min-height: 160px; font-size: 14px; line-height: 1.6; }
+.dy-ai-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+.dy-add { width: 100%; background: transparent; cursor: pointer; }
 .dy-saved { min-height: 1.4em; margin-top: 6px; font-size: 13px; text-align: right; }
 
 /* ---------- 학습 플랜 ---------- */

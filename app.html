@@ -403,7 +403,7 @@
       </div>
       <div class="dy-week" aria-hidden="true"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
       <div class="dy-grid" id="dy-grid"></div>
-      <p class="dy-legend"><span class="dy-dot" aria-hidden="true"></span>먹은 것을 적은 날</p>
+      <p class="dy-legend"><span class="dy-dot meal" aria-hidden="true"></span>먹은 것<span class="dy-dot ai" aria-hidden="true"></span>AI 대화 기록</p>
       <div class="dy-peek" id="dy-peek"></div>
     </div>
     <div id="dy-list-box" hidden>
@@ -424,6 +424,7 @@
     <div class="dy-tabs" role="tablist" aria-label="이 날 일기">
       <button type="button" role="tab" id="dy-t-write" aria-controls="dy-p-write" aria-selected="true">일기</button>
       <button type="button" role="tab" id="dy-t-food" aria-controls="dy-p-food" aria-selected="false">먹은 것<span id="dy-food-n"></span></button>
+      <button type="button" role="tab" id="dy-t-ai" aria-controls="dy-p-ai" aria-selected="false">AI 대화<span id="dy-ai-n"></span></button>
     </div>
     <div id="dy-p-write" role="tabpanel" aria-labelledby="dy-t-write">
       <div class="chips dy-moods" id="dy-moods" role="group" aria-label="오늘 기분"></div>
@@ -448,6 +449,11 @@
         <label class="dy-meal-l" for="dy-meal-e">기타 (간식·야식)</label>
         <textarea class="field dy-meal-t" id="dy-meal-e" rows="3" data-meal="e" placeholder="무엇을, 언제·어디서·누구와·왜 그렇게 먹었는지"></textarea>
       </div>
+    </div>
+    <div id="dy-p-ai" role="tabpanel" aria-labelledby="dy-t-ai" hidden>
+      <p class="muted dy-food-hint">그날 AI와 나눈 대화를 요약해서 붙여 넣어요. 여러 개면 하나씩 더해요. 첫 줄이 제목이 돼요.</p>
+      <div id="dy-ai-list"></div>
+      <button type="button" class="dy-new dy-add" id="dy-ai-add">대화 기록 더하기</button>
     </div>
     <p class="dy-saved muted" id="dy-saved" aria-live="polite"></p>
   </section>

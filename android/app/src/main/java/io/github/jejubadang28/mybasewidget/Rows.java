@@ -149,7 +149,7 @@ final class Rows {
         String[][] data = {
                 {"notice", "공지", "#notices", "📌 이번 주 토요일 모임|2시 도서관 앞"},
                 {"classes", "오늘 수업 · 월", "#calendar", "|1  국어", "|2  수학 · 지금", "|3  영어", "|4  과학", "|5  체육"},
-                {"sched", "일정", "#calendar", "|D-12  기말고사", "오늘 · 16:00|동아리 모임", "내일 · 종일|현장 체험"},
+                {"sched", "일정", "#calendar", "D-day|D-12  기말고사", "오늘 · 12/7(월)|16:00  동아리 모임", "내일 · 12/8(화)|종일  현장 체험\n18:00  학원"},
                 {"plan", "학습 플랜 1/3", "#plan", "|○ 영어 단어 20개  20분", "|○ 수학 문제집 2쪽  40분", "|✓ 아침 읽기"},
                 {"memo", "메모 2개", "", "|• 준비물 챙기기", "|• 사진 정리"},
                 {"study", "공부 현황", "#reading", "📰 아침 읽기|3 / 10 풀었어요", "🔥 연속|5일째", "📚 단어장|외운 120 · 배우는 중 18"},
@@ -375,7 +375,7 @@ final class Rows {
         return e.optString("title", "(제목 없음)") + (loc.isEmpty() ? "" : " · " + loc);
     }
 
-    /** D-day 일정, 그리고 앞으로 2주 일정을 날짜 차례로 (밀어서 더 봐요). */
+    /** D-day 한 칸, 그리고 앞으로 2주를 하루에 한 칸씩 (그날 일정을 모아서, 밀어서 더 봐요). */
     private static Panel schedule(JSONArray evs, LocalDate today) {
         if (evs == null || evs.length() == 0) return null;
         Panel pn = new Panel();
@@ -393,30 +393,50 @@ final class Rows {
             }
         }
         Collections.sort(dd, (a, b) -> Long.compare(a[0], b[0]));
-        for (int k = 0; k < Math.min(3, dd.size()); k++) {
-            long n = dd.get(k)[0];
-            SpannableStringBuilder sb = new SpannableStringBuilder(n == 0 ? "D-day" : "D-" + n);
-            bold(sb, 0);
-            sb.append("  ").append(evs.optJSONObject((int) dd.get(k)[1]).optString("title"));
-            pn.rows.add(row("", sb, "#calendar"));
-        }
-        for (int n = 0; n <= 14 && pn.rows.size() < 20; n++) {
-            LocalDate d = today.plusDays(n);
-            String when = n == 0 ? "오늘" : n == 1 ? "내일" : md(d);
-            for (JSONObject e : eventsOn(evs, d)) {
-                pn.rows.add(row(when + " · " + (allDay(e) ? "종일" : e.optString("start")), evBody(e), "#calendar"));
+        // D-day 는 한 칸에 모아요
+        if (!dd.isEmpty()) {
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            for (int k = 0; k < Math.min(3, dd.size()); k++) {
+                long n = dd.get(k)[0];
+                if (sb.length() > 0) sb.append("\n");
+                int from = sb.length();
+                sb.append(n == 0 ? "D-day" : "D-" + n);
+                sb.setSpan(new StyleSpan(Typeface.BOLD), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.append("  ").append(evs.optJSONObject((int) dd.get(k)[1]).optString("title"));
             }
+            pn.rows.add(row("D-day", sb, "#calendar"));
         }
-        if (pn.rows.isEmpty()) {
+        // 하루에 한 칸: 그날 일정을 시간 차례로 (오늘은 일정이 없어도 보여요)
+        for (int n = 0; n <= 14 && pn.rows.size() < 12; n++) {
+            LocalDate d = today.plusDays(n);
+            List<JSONObject> list = eventsOn(evs, d);
+            if (list.isEmpty() && n > 0) continue;
+            pn.rows.add(row((n == 0 ? "오늘 · " : n == 1 ? "내일 · " : "") + md(d), dayBody(list), "#calendar"));
+        }
+        if (pn.rows.size() <= 1 + (dd.isEmpty() ? 0 : 1)) {
             for (int n = 15; n <= 60; n++) {
                 List<JSONObject> l = eventsOn(evs, today.plusDays(n));
                 if (!l.isEmpty()) {
-                    pn.rows.add(row(md(today.plusDays(n)) + " · " + (allDay(l.get(0)) ? "종일" : l.get(0).optString("start")), evBody(l.get(0)), "#calendar"));
+                    pn.rows.add(row(md(today.plusDays(n)), dayBody(l), "#calendar"));
                     break;
                 }
             }
         }
         return pn;
+    }
+
+    /** 그날 일정들: 한 줄에 하나, 시간은 굵게 */
+    private static CharSequence dayBody(List<JSONObject> list) {
+        if (list.isEmpty()) return "일정 없어요";
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        for (JSONObject e : list) {
+            if (sb.length() > 0) sb.append("\n");
+            int from = sb.length();
+            sb.append(allDay(e) ? "종일" : e.optString("start"));
+            sb.setSpan(new StyleSpan(Typeface.BOLD), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append("  ").append(evBody(e));
+        }
+        return sb;
     }
 
     // ---------- 학습 플랜 (오늘 요일에 정한 공부) ----------
