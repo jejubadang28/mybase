@@ -153,7 +153,7 @@ final class Updater {
         }
     }
 
-    static void notify(Context c, String title, String text, PendingIntent tap) {
+    static void post(Context c, String title, String text, PendingIntent tap) {
         try {
             channel(c);
             Notification.Builder b = new Notification.Builder(c, CHANNEL)
@@ -175,7 +175,7 @@ final class Updater {
         Intent open = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_UPDATE, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 73, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        notify(c, "위젯 앱 새 버전 " + p.getString("updName", ""), "눌러서 설치해요", tap);
+        post(c, "위젯 앱 새 버전 " + p.getString("updName", ""), "눌러서 설치해요", tap);
         p.edit().putLong("updNotified", p.getLong("updCode", 0)).apply();
     }
 
@@ -187,7 +187,7 @@ final class Updater {
             if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
                 RefreshJob.schedulePeriodic(c);
                 Render.updateAll(c);
-                notify(c, "위젯 앱을 " + currentName(c) + "(으)로 업데이트했어요", "위젯도 새 버전으로 바뀌었어요", null);
+                post(c, "위젯 앱을 " + currentName(c) + "(으)로 업데이트했어요", "위젯도 새 버전으로 바뀌었어요", null);
                 return;
             }
             if (!ACTION_STATUS.equals(a)) return;
@@ -204,12 +204,12 @@ final class Updater {
                     }
                 }
                 PendingIntent tap = PendingIntent.getActivity(c, 74, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                notify(c, "위젯 앱 새 버전 " + Data.prefs(c).getString("updName", ""), "눌러서 설치해요", tap);
+                post(c, "위젯 앱 새 버전 " + Data.prefs(c).getString("updName", ""), "눌러서 설치해요", tap);
             } else if (st != PackageInstaller.STATUS_SUCCESS) {
                 String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Data.prefs(c).edit().putString("updErr", msg == null ? "설치하지 못했어요" : msg).apply();
                 if (st != PackageInstaller.STATUS_FAILURE_ABORTED) {
-                    notify(c, "위젯 앱을 업데이트하지 못했어요", msg == null ? "위젯 앱에서 다시 해 주세요" : msg, null);
+                    post(c, "위젯 앱을 업데이트하지 못했어요", msg == null ? "위젯 앱에서 다시 해 주세요" : msg, null);
                 }
             }
         }
