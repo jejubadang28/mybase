@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MY BASE 위젯</string>
-    <string name="widget_desc">오늘의 문제, 오늘의 단어, 오늘의 우리말, 메모</string>
+    <string name="widget_desc">수업, 일정, 학습 플랜, 메모, 공지, 오늘의 단어 — 칸 배치와 모양을 꾸밀 수 있어요</string>
 </resources>

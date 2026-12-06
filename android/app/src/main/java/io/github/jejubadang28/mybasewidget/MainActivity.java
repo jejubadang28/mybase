@@ -62,6 +62,12 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) { pinWidget(); }
         }));
+        box.addView(button("위젯 꾸미기 (칸 배치·글자 크기·모양)", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+            }
+        }));
         box.addView(button("지금 새로 고치기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -92,11 +98,13 @@ public class MainActivity extends Activity {
         help.setPadding(0, dp(24), 0, 0);
         help.setText("처음 한 번만\n"
                 + "1. 홈 화면의 MY BASE 앱을 열어요.\n"
-                + "2. 오른쪽 위 '나' → '위젯 연결'을 눌러요. 이 앱이 열리면서 연결돼요.\n"
+                + "2. 자기 구글 계정으로 로그인한 채 오른쪽 위 '나' → '위젯 연결'을 눌러요. 이 앱이 열리면서 그 계정으로 연결돼요.\n"
                 + "3. '홈 화면에 위젯 놓기'를 누르거나, 홈 화면을 길게 눌러 위젯 → MY BASE 위젯을 골라요.\n\n"
                 + "위젯에서\n"
-                + "• 위아래로 밀면 수업, 일정, 오늘의 문제, 공부 현황, 메모, 오늘의 단어, 우리말이 차례로 나와요.\n"
+                + "• 칸마다 따로 위아래로 밀어 봐요. 비어 있는 칸은 저절로 숨어요.\n"
+                + "• 그 계정의 메모·일정·학습 플랜과, 허락받은 메뉴(아침 읽기 등)만 나와요.\n"
                 + "• 칸을 누르면 MY BASE의 그 화면이 열려요. 우리말 칸은 누르면 다음 말로 넘어가요.\n"
+                + "• '위젯 꾸미기'에서 칸 차례·너비·높이, 글자 크기, 모서리, 바탕, 색을 바꿔요. 위젯을 길게 눌러 설정(연필)을 눌러도 돼요(그 위젯만).\n"
                 + "• 위젯 모서리를 길게 눌러 끌면 크기를 바꿀 수 있어요.\n"
                 + "• ↻ 를 누르면 바로 새로 고쳐요. 그냥 두면 한 시간쯤마다 새로 고쳐요.");
         box.addView(help);
@@ -125,13 +133,16 @@ public class MainActivity extends Activity {
     private void handle(Intent intent) {
         Uri d = intent == null ? null : intent.getData();
         if (d == null || !"mybasewidget".equals(d.getScheme())) return;
-        String u = d.getQueryParameter("u"), k = d.getQueryParameter("k");
-        if (!Data.validUrl(u) || k == null || k.length() < 8) {
+        String u = d.getQueryParameter("u"), k = d.getQueryParameter("k"), t = d.getQueryParameter("t");
+        boolean okToken = t != null && t.length() >= 32, okKey = k != null && k.length() >= 8;
+        if (!Data.validUrl(u) || (!okToken && !okKey)) {
             toast("연결 정보가 올바르지 않아요");
             return;
         }
         // 바로 디스크에 써요(commit). 예전에는 저장되기 전에 앱이 멈춰서 연결이 사라졌어요.
-        Data.prefs(this).edit().putString("url", u).putString("key", k).remove("err").commit();
+        if (okToken) Data.connectSession(this, u, t);
+        else Data.connectKey(this, u, k);
+        setIntent(new Intent(this, MainActivity.class));   // 화면을 돌려도 다시 연결하지 않게
         RefreshJob.schedulePeriodic(this);
         toast("MY BASE와 연결했어요");
         refreshNow();
@@ -169,7 +180,9 @@ public class MainActivity extends Activity {
         }
         long at = p.getLong("at", 0);
         String err = p.getString("err", null);
-        String line = p.getBoolean("busy", false) ? "연결됨 ✓ · 새로 고치는 중…" : "연결됨 ✓";
+        String who = p.getString("name", "");
+        String line = (who.isEmpty() ? "연결됨 ✓" : "연결됨 ✓ · " + who + ("friend".equals(p.getString("role", "")) ? "" : " (주인)"))
+                + (p.getBoolean("busy", false) ? " · 새로 고치는 중…" : "");
         if (at > 0) line += "\n마지막 새로 고침: " + new SimpleDateFormat("M월 d일 HH:mm", Locale.KOREAN).format(new Date(at));
         if (err != null) line += "\n" + err;
         line += "\n앱 버전 " + version();

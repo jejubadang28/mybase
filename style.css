@@ -947,7 +947,7 @@ body.no-reading [data-nav="reading"], body.no-reading a[href^="#read"], body.no-
 body.no-reading a[href="#drill"], body.no-reading a[href="#roots"], body.no-reading a[href="#test"], body.no-reading #home-study,
 body.no-files [data-nav="files"], body.no-files a[href="#files"],
 body.no-slides [data-nav="slides"], body.no-slides a[href="#slides"],
-body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is-guest #drive-quota, body.is-guest #widget-link { display: none !important; }
+body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is-guest #drive-quota { display: none !important; }
 
 /* 계정 관리 */
 .ac-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }

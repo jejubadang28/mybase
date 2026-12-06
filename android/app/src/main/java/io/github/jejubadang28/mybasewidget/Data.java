@@ -22,8 +22,10 @@ import java.util.Locale;
 
 /**
  * MY BASE 드라이브(Apps Script)에서 위젯에 필요한 것만 받아 이 폰에 저장해요.
- * 사이트와 같은 방식으로 'load'(사이트 저장 자료)와 'readings'(아침 읽기 파일)를 불러요.
- * 주소와 열쇠는 사이트의 '위젯 연결' 버튼이 넘겨주고, 이 앱 안에만 저장돼요.
+ * 사이트와 같은 방식으로 'me'(누구인지·허락된 메뉴), 'load'(그 계정의 저장 자료), 'readings'(아침 읽기),
+ * 'tt'(그 계정의 학교 시간표), 'shared'(공지)를 불러요.
+ * 주소와 위젯 열쇠(계정마다 따로, session)는 사이트의 '위젯 연결' 버튼이 넘겨주고, 이 앱 안에만 저장돼요.
+ * 예전 방식(주인 KEY)으로 연결한 폰도 그대로 돼요.
  */
 final class Data {
     static final String PREFS = "mybase";
@@ -40,7 +42,32 @@ final class Data {
 
     static boolean connected(Context c) {
         SharedPreferences p = prefs(c);
-        return p.getString("url", null) != null && p.getString("key", null) != null;
+        return p.getString("url", null) != null && (p.getString("key", null) != null || p.getString("session", null) != null);
+    }
+
+    /** 허락된 메뉴. 예전 방식(KEY)이나 아직 모르면 모두 허락으로 봐요. */
+    static boolean may(SharedPreferences p, String menu) {
+        String m = p.getString("menus", null);
+        if (m == null) return true;
+        try {
+            JSONArray a = new JSONArray(m);
+            for (int i = 0; i < a.length(); i++) if (menu.equals(a.optString(i))) return true;
+        } catch (JSONException ignored) {
+        }
+        return false;
+    }
+
+    static boolean owner(SharedPreferences p) {
+        return !"friend".equals(p.getString("role", "owner"));
+    }
+
+    /** 세션(위젯 열쇠)이 있으면 그것으로, 없으면 KEY 로 보내요. */
+    private static JSONObject auth(SharedPreferences p, String action) throws JSONException {
+        JSONObject o = new JSONObject().put("action", action);
+        String s = p.getString("session", null);
+        if (s != null) o.put("session", s);
+        else o.put("key", p.getString("key", ""));
+        return o;
     }
 
     static boolean validUrl(String u) {
@@ -116,7 +143,10 @@ final class Data {
 
     private static JSONObject call(String url, JSONObject body) throws IOException, JSONException {
         JSONObject j = new JSONObject(post(url, body.toString()));
-        if (!j.optBoolean("ok")) throw new IOException(j.optString("error", "드라이브 답이 없어요"));
+        if (!j.optBoolean("ok")) {
+            if (j.has("auth") && !j.optBoolean("auth", true)) throw new IOException("연결이 끊겼어요. MY BASE → 나 → 위젯 연결을 다시 눌러 주세요");
+            throw new IOException(j.optString("error", "드라이브 답이 없어요"));
+        }
         return j;
     }
 
@@ -270,61 +300,103 @@ final class Data {
     /** 드라이브에서 새로 받아요. 실패해도 예전에 받은 것은 그대로 둬요. 한 번에 하나씩만 해요. */
     static synchronized void refresh(Context c) {
         SharedPreferences p = prefs(c);
-        String url = p.getString("url", null), key = p.getString("key", null);
-        if (url == null || key == null) {
+        String url = p.getString("url", null);
+        if (!connected(c)) {
             p.edit().putBoolean("busy", false).apply();
             return;
         }
         if (p.getInt("shape", 0) < SHAPE) p.edit().remove("days").putInt("shape", SHAPE).commit();
-        // 기본 시간표 (실패해도 나머지는 받아요)
         try {
-            String tt = get(BASE + "widget.json?t=" + System.currentTimeMillis() / 3600000L);
-            JSONObject j = new JSONObject(tt);
-            if (j.optJSONObject("timetable") != null) p.edit().putString("tt", j.toString()).apply();
-        } catch (Exception ignored) {
-        }
-        try {
-            JSONObject load = call(url, new JSONObject().put("action", "load").put("key", key));
+            // 누구인지, 어떤 메뉴를 허락받았는지
+            JSONObject me = call(url, auth(p, "me")).optJSONObject("me");
+            SharedPreferences.Editor ed = p.edit();
+            if (me != null) {
+                JSONArray menus = me.optJSONArray("menus");
+                ed.putString("role", me.optString("role", "owner"))
+                        .putString("name", me.optString("name", ""))
+                        .putString("menus", menus == null ? "[]" : menus.toString());
+            }
+            ed.commit();
+
+            // 기본 시간표·교시 시간 (사이트 주인 반). 친구도 교시 시간이 같은 학교면 쓸 수 있게 받아 둬요
+            try {
+                String tt = get(BASE + "widget.json?t=" + System.currentTimeMillis() / 3600000L);
+                JSONObject j = new JSONObject(tt);
+                if (j.optJSONObject("timetable") != null) p.edit().putString("tt", j.toString()).apply();
+            } catch (Exception ignored) {
+            }
+
+            JSONObject load = call(url, auth(p, "load"));
             JSONObject data = load.optJSONObject("data");
             if (data == null) data = new JSONObject();
+            ed = p.edit();
 
-            JSONObject cache = parse(p.getString("days", "{}"));
-            JSONObject have = new JSONObject();
-            Iterator<String> it = cache.keys();
-            while (it.hasNext()) {
-                String d = it.next();
-                JSONObject x = cache.optJSONObject(d);
-                if (x != null) have.put(d, x.optLong("u"));
-            }
-            JSONObject rd = call(url, new JSONObject().put("action", "readings").put("key", key)
-                    .put("have", have).put("limit", 4));
-            JSONArray days = rd.optJSONArray("days");
-            JSONObject next = new JSONObject();
-            if (days != null) {
-                for (int i = 0; i < days.length(); i++) {
-                    JSONObject d = days.optJSONObject(i);
-                    if (d == null) continue;
-                    String date = d.optString("date", "");
-                    if (date.isEmpty()) continue;
-                    if (d.optBoolean("same") && cache.optJSONObject(date) != null) next.put(date, cache.getJSONObject(date));
-                    else if (!d.optBoolean("same")) next.put(date, slimDay(d));
+            // 아침 읽기 (허락받았을 때만)
+            if (may(p, "reading")) {
+                JSONObject cache = parse(p.getString("days", "{}"));
+                JSONObject have = new JSONObject();
+                Iterator<String> it = cache.keys();
+                while (it.hasNext()) {
+                    String d = it.next();
+                    JSONObject x = cache.optJSONObject(d);
+                    if (x != null) have.put(d, x.optLong("u"));
                 }
-            }
-            SharedPreferences.Editor ed = p.edit();
-            if (rd.has("streak")) ed.putInt("streak", rd.optInt("streak"));
-            JSONArray wb = rd.optJSONArray("wordbook");
-            if (wb != null) {
-                JSONObject st = new JSONObject();
-                for (int i = 0; i < wb.length(); i++) {
-                    JSONObject w = wb.optJSONObject(i);
-                    if (w == null) continue;
-                    String k = w.optString("status", "learning");
-                    st.put(k, st.optInt(k) + 1);
+                JSONObject rd = call(url, auth(p, "readings").put("have", have).put("limit", 4));
+                JSONArray days = rd.optJSONArray("days");
+                JSONObject next = new JSONObject();
+                if (days != null) {
+                    for (int i = 0; i < days.length(); i++) {
+                        JSONObject d = days.optJSONObject(i);
+                        if (d == null) continue;
+                        String date = d.optString("date", "");
+                        if (date.isEmpty()) continue;
+                        if (d.optBoolean("same") && cache.optJSONObject(date) != null) next.put(date, cache.getJSONObject(date));
+                        else if (!d.optBoolean("same")) next.put(date, slimDay(d));
+                    }
                 }
-                ed.putString("wb", st.toString());
+                if (rd.has("streak")) ed.putInt("streak", rd.optInt("streak"));
+                else ed.remove("streak");
+                JSONArray wb = rd.optJSONArray("wordbook");
+                if (wb != null) {
+                    JSONObject st = new JSONObject();
+                    for (int i = 0; i < wb.length(); i++) {
+                        JSONObject w = wb.optJSONObject(i);
+                        if (w == null) continue;
+                        String k = w.optString("status", "learning");
+                        st.put(k, st.optInt(k) + 1);
+                    }
+                    ed.putString("wb", st.toString());
+                } else {
+                    ed.remove("wb");
+                }
+                ed.putString("days", next.toString());
+            } else {
+                ed.remove("days").remove("streak").remove("wb");
             }
-            ed.putString("days", next.toString())
-                    .putString("store", slimStore(data).toString())
+
+            // 그 계정의 시간표 (캘린더를 허락받았을 때만). 학교를 정했으면 그 학교, 주인은 나이스에서 받은 반 시간표
+            if (may(p, "calendar")) {
+                try {
+                    JSONObject t = call(url, auth(p, "tt"));
+                    JSONObject live = t.optJSONObject("tt");
+                    if (live != null) ed.putString("ttLive", live.toString());
+                    else ed.remove("ttLive");
+                    ed.putBoolean("needSchool", t.optBoolean("needSchool"));
+                } catch (IOException | JSONException ignored) {
+                }
+            } else {
+                ed.remove("ttLive");
+            }
+
+            // 공지 (모두). 드라이브 코드가 예전 것이면 그냥 건너뛰어요
+            try {
+                JSONObject sh = call(url, auth(p, "shared")).optJSONObject("shared");
+                JSONArray ns = sh == null ? null : sh.optJSONArray("notices");
+                ed.putString("notices", ns == null ? "[]" : ns.toString());
+            } catch (IOException | JSONException ignored) {
+            }
+
+            ed.putString("store", slimStore(data).toString())
                     .putLong("at", System.currentTimeMillis())
                     .putInt("koIdx", p.getInt("koIdx", 0) + 1)
                     .remove("err")
@@ -332,8 +404,23 @@ final class Data {
                     .apply();
         } catch (Exception e) {
             String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            if (msg.length() > 40) msg = msg.substring(0, 40);
-            p.edit().putString("err", "새로 고치지 못했어요: " + msg).putBoolean("busy", false).apply();
+            if (msg.length() > 60) msg = msg.substring(0, 60);
+            p.edit().putString("err", msg.startsWith("연결이 끊겼") ? msg : "새로 고치지 못했어요: " + msg).putBoolean("busy", false).apply();
         }
+    }
+
+    /** 위젯 열쇠로 새로 연결해요. 예전 KEY 는 지워요(폰에 주인 열쇠를 두지 않게). */
+    static void connectSession(Context c, String url, String token) {
+        forgetData(prefs(c).edit().putString("url", url).putString("session", token).remove("key")).commit();
+    }
+
+    static void connectKey(Context c, String url, String key) {
+        forgetData(prefs(c).edit().putString("url", url).putString("key", key).remove("session")).commit();
+    }
+
+    /** 다른 계정으로 바꿔 연결할 때, 앞 계정의 자료가 남아 보이지 않게 지워요. */
+    private static SharedPreferences.Editor forgetData(SharedPreferences.Editor ed) {
+        return ed.remove("menus").remove("role").remove("name").remove("days").remove("store").remove("ttLive")
+                .remove("notices").remove("streak").remove("wb").remove("at").remove("needSchool").remove("err");
     }
 }

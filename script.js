@@ -3645,20 +3645,39 @@
     if (kr) { any = true; kr.kowords.slice(0, 3).forEach(function (x, i) { row.appendChild(koCard(x, i)); }); }
     root.hidden = !any;
   }
-  /* 위젯 앱 연결: 안드로이드에서 '나' 메뉴의 '위젯 연결'을 누르면 위젯 앱에 드라이브 주소와 열쇠를 넘겨요.
+  /* 위젯 앱 연결: 안드로이드에서 '나' 메뉴의 '위젯 연결'을 누르면 위젯 앱에 드라이브 주소와 이 계정의 위젯 열쇠를 넘겨요.
+     구글 로그인이면 계정마다 따로 만든 위젯 열쇠(widgetToken, 400일)를, 예전 비밀번호 방식이면 주인 KEY 를 넘겨요.
      위젯 앱이 없으면 설치 파일(APK)을 받아요. 설치한 뒤 한 번 더 누르면 연결돼요. */
   (function () {
     var wl = document.getElementById('widget-link');
-    if (!wl || !driveOn || !OWNER || !/Android/i.test(navigator.userAgent)) return;
+    if (!wl || !driveOn || !/Android/i.test(navigator.userAgent)) return;
+    if (!AUTH && !OWNER) return;
     var APK = 'https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk';
-    var wkey = DRIVE.key || '';
-    if (!wkey) drive('widgetKey').then(function (j) { wkey = j.key || ''; }).catch(function () {});
+    function openWidgetApp(q) {
+      location.href = 'intent://setup?u=' + encodeURIComponent(DRIVE.url) + q +
+        '#Intent;scheme=mybasewidget;package=io.github.jejubadang28.mybasewidget;S.browser_fallback_url=' + encodeURIComponent(APK) + ';end';
+    }
     wl.hidden = false;
+    var busy = false;
     wl.addEventListener('click', function (e) {
       e.preventDefault();
-      if (!wkey) { toast('잠깐만요, 위젯 열쇠를 받는 중이에요. 다시 눌러 주세요'); return; }
-      location.href = 'intent://setup?u=' + encodeURIComponent(DRIVE.url) + '&k=' + encodeURIComponent(wkey) +
-        '#Intent;scheme=mybasewidget;package=io.github.jejubadang28.mybasewidget;S.browser_fallback_url=' + encodeURIComponent(APK) + ';end';
+      if (!AUTH) {
+        if (!DRIVE.key) { toast('위젯 열쇠가 없어요. 사이트를 다시 올린 뒤 해 주세요'); return; }
+        openWidgetApp('&k=' + encodeURIComponent(DRIVE.key));
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      toast('위젯 열쇠를 만드는 중이에요…', 2500);
+      drive('widgetToken').then(function (j) {
+        if (!j.token) throw new Error('열쇠가 오지 않았어요');
+        var who = (j.me && j.me.name) || (ME && ME.name) || '이';
+        askChoice('위젯 연결', who + ' 계정으로 폰 위젯을 연결해요. 위젯에는 이 계정의 메모·일정·학습 플랜과 허락된 메뉴만 나와요.', [
+          { label: '위젯 앱 열기', sub: '위젯 앱이 열리면서 연결돼요. 앱이 없으면 설치 파일을 먼저 받아요', run: function () { openWidgetApp('&t=' + encodeURIComponent(j.token)); } }
+        ]);
+      }).catch(function (err) {
+        toast(/모르는 요청/.test(String(err && err.message)) ? '드라이브 코드를 새로 붙여 넣고 새 버전으로 배포해야 위젯을 연결할 수 있어요' : '위젯 열쇠를 받지 못했어요: ' + err.message, 5000);
+      }).then(function () { busy = false; });
     });
   })();
 

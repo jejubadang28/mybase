@@ -50,6 +50,16 @@
                 android:resource="@xml/widget_info" />
         </receiver>
 
+        <!-- 위젯 꾸미기: 위젯 앱에서 열거나, 위젯을 길게 눌러 설정(연필)으로 열어요 -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:label="위젯 꾸미기">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- 위젯 목록의 칸을 누르면 거쳐 가는 보이지 않는 화면 -->
         <activity
             android:name=".ClickActivity"

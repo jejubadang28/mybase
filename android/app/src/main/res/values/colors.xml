@@ -9,4 +9,5 @@
     <color name="w_accent">#FFC83D</color>
     <color name="w_tint">#EAF1FB</color>
     <color name="w_soft">#F3F5F7</color>
+    <color name="w_line">#D5DAE0</color>
 </resources>

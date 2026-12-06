@@ -36,7 +36,7 @@ const INBOX = '받은 파일';
 const INBOX_MAX_BYTES = 20 * 1024 * 1024;   // 받는 파일 하나의 최대 크기
 const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 파일 수 (장난 막기)
 const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
-const CODE_VERSION = 4;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+const CODE_VERSION = 5;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
 
 // 처음 한 번 ▶ 실행: 폴더를 만들고 드라이브 권한을 받아요.
 function setup() {
@@ -125,7 +125,11 @@ function route_(p) {
         return { ok: true };
       });
     case 'widgetKey':
+      if (who.role !== 'owner') return { ok: false, error: '주인만 쓸 수 있어요' };
       return { ok: true, key: KEY };
+    case 'widgetToken':
+      // 폰 위젯 앱용 열쇠: 계정마다 따로, 오래 가요(400일). 사이트에서 로그아웃해도 위젯은 그대로예요
+      return withLock_(function () { return widgetToken_(who); });
     case 'siteKey': {
       if (who.role !== 'owner' && who.level === 'public') return { ok: false, error: '잠긴 발표는 열 수 없는 계정이에요' };
       const h = PropertiesService.getScriptProperties().getProperty('siteHash');
@@ -287,7 +291,7 @@ function testRebuild() {
 // ===== 구글 로그인과 계정 =====
 // 친구 계정이 할 수 있는 일: true 는 늘, 문자열·배열은 그 메뉴를 허락받았을 때만
 const FRIEND_CAN = {
-  ping: true, me: true, logout: true, load: true, save: true, shared: true,
+  ping: true, me: true, logout: true, load: true, save: true, shared: true, widgetToken: true,
   readings: 'reading',
   list: ['files', 'slides'], get: ['files', 'slides'], fetch: ['files', 'slides'], upload: ['files', 'slides'], siteKey: 'slides',
   tt: 'calendar', schoolFind: 'calendar', schoolClasses: 'calendar'
@@ -306,6 +310,8 @@ function friendMay_(who, f) {
 const MENUS = ['calendar', 'reading', 'files', 'slides', 'diary', 'plan'];
 const NEW_MENUS = ['calendar', 'diary', 'plan'];   // 처음 허락할 때 켜 두는 메뉴
 const SESSION_DAYS = 60;
+const WIDGET_DAYS = 400;
+const WIDGET_MAX = 3;   // 계정마다 위젯 열쇠는 3개까지 (폰 3대). 넘으면 가장 오래된 것을 지워요
 const MAX_PENDING = 20;
 
 function ownerEmail_() {
@@ -386,6 +392,17 @@ function login_(p) {
     saveSessions_(ss);
     return { ok: true, status: 'ok', session: token, me: me_(email) };
   });
+}
+
+function widgetToken_(who) {
+  const ss = sessions_();
+  const mine = Object.keys(ss).filter(function (k) { return ss[k] && ss[k].e === who.email && ss[k].w; })
+    .sort(function (a, b) { return (ss[a].c || 0) - (ss[b].c || 0); });
+  while (mine.length >= WIDGET_MAX) delete ss[mine.shift()];
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  ss[sha_(token)] = { e: who.email, x: Date.now() + WIDGET_DAYS * 864e5, w: 1, c: Date.now() };
+  saveSessions_(ss);
+  return { ok: true, token: token, me: me_(who.email), v: CODE_VERSION };
 }
 
 function accountList_() {

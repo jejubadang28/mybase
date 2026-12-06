@@ -24,14 +24,12 @@ import java.util.Map;
 
 /**
  * 위젯의 칸(패널)들을 만들어요. 칸마다 따로 밀어서 봐요.
- * 수업 · 일정 · 학습 플랜 · 메모 · 공부 현황 · 오늘의 단어 · 오늘의 우리말.
+ * 공지 · 수업 · 일정 · 학습 플랜 · 메모 · 공부 현황 · 오늘의 단어 · 오늘의 우리말.
+ * 친구 계정은 허락받은 메뉴의 칸만 만들어요 (메모·공지는 늘).
  * 사이트 홈의 공부 메모·캘린더·학습 플랜과 같은 규칙이에요.
  */
 final class Rows {
     private Rows() {}
-
-    /** 위젯에 놓는 칸의 순서예요. widget.xml 의 p_·t_·l_ 이름과 같아요. */
-    static final String[] SECTIONS = {"classes", "sched", "plan", "memo", "study", "words", "ko"};
 
     static final class Row {
         String title = "";
@@ -84,6 +82,43 @@ final class Rows {
 
     /** 모든 칸. 비어 있는 칸은 넣지 않아요. */
     static Map<String, Panel> build(Context c) {
+        return build(c, false);
+    }
+
+    /** 미리보기(preview)면 비어 있는 칸도 '비어 있으면 숨겨요' 한 줄로 보여 줘요. 연결 전이면 보기 자료로 채워요. */
+    static Map<String, Panel> build(Context c, boolean preview) {
+        Map<String, Panel> out = preview && !Data.connected(c) ? sample() : real(c);
+        if (preview) {
+            for (int i = 0; i < Config.SECTIONS.length; i++) {
+                String sec = Config.SECTIONS[i];
+                if (out.containsKey(sec)) continue;
+                Panel pn = new Panel();
+                pn.title = Config.LABELS[i];
+                pn.rows.add(row("", allowed(Data.prefs(c), sec) ? "지금은 비어 있어서 위젯에서는 숨겨요" : "이 계정에 허락되지 않은 메뉴라 숨겨요", ""));
+                out.put(sec, pn);
+            }
+        }
+        return out;
+    }
+
+    /** 그 칸을 이 계정이 볼 수 있는지 */
+    static boolean allowed(SharedPreferences p, String sec) {
+        switch (sec) {
+            case "classes":
+            case "sched":
+                return Data.may(p, "calendar");
+            case "plan":
+                return Data.may(p, "plan");
+            case "study":
+            case "words":
+            case "ko":
+                return Data.may(p, "reading");
+            default:
+                return true;
+        }
+    }
+
+    private static Map<String, Panel> real(Context c) {
         SharedPreferences p = Data.prefs(c);
         JSONObject days = Data.parse(p.getString("days", "{}"));
         JSONObject store = Data.parse(p.getString("store", "{}"));
@@ -94,14 +129,68 @@ final class Rows {
         LocalDateTime now = LocalDateTime.now();
 
         Map<String, Panel> out = new LinkedHashMap<>();
-        put(out, "classes", classes(Data.parse(p.getString("tt", "{}")), now));
-        put(out, "sched", schedule(store.optJSONArray("events"), now.toLocalDate()));
-        put(out, "plan", plan(store.optJSONObject("plan"), now.toLocalDate()));
+        put(out, "notice", notices(Data.parse("{\"n\":" + p.getString("notices", "[]") + "}").optJSONArray("n")));
+        if (allowed(p, "classes")) {
+            JSONObject live = p.getString("ttLive", null) == null ? null : Data.parse(p.getString("ttLive", "{}"));
+            put(out, "classes", classes(Data.parse(p.getString("tt", "{}")), live, Data.owner(p), now));
+        }
+        if (allowed(p, "sched")) put(out, "sched", schedule(store.optJSONArray("events"), now.toLocalDate()));
+        if (allowed(p, "plan")) put(out, "plan", plan(store.optJSONObject("plan"), now.toLocalDate()));
         put(out, "memo", memos(store));
-        put(out, "study", study(p, days, dates, store));
-        put(out, "words", words(days, dates, store));
-        put(out, "ko", kowords(p, days, dates));
+        if (allowed(p, "study")) put(out, "study", study(p, days, dates, store));
+        if (allowed(p, "words")) put(out, "words", words(days, dates, store));
+        if (allowed(p, "ko")) put(out, "ko", kowords(p, days, dates));
         return out;
+    }
+
+    /** 연결하기 전 미리보기용 보기 자료 */
+    private static Map<String, Panel> sample() {
+        Map<String, Panel> out = new LinkedHashMap<>();
+        String[][] data = {
+                {"notice", "공지", "#notices", "📌 이번 주 토요일 모임|2시 도서관 앞"},
+                {"classes", "오늘 수업 · 월", "#calendar", "|1  국어", "|2  수학 · 지금", "|3  영어", "|4  과학", "|5  체육"},
+                {"sched", "일정", "#calendar", "|D-12  기말고사", "오늘 · 16:00|동아리 모임", "내일 · 종일|현장 체험"},
+                {"plan", "학습 플랜 1/3", "#plan", "|○ 영어 단어 20개  20분", "|○ 수학 문제집 2쪽  40분", "|✓ 아침 읽기"},
+                {"memo", "메모 2개", "", "|• 준비물 챙기기", "|• 사진 정리"},
+                {"study", "공부 현황", "#reading", "📰 아침 읽기|3 / 10 풀었어요", "🔥 연속|5일째", "📚 단어장|외운 120 · 배우는 중 18"},
+                {"words", "오늘의 단어 3개", "", "|resilient\n회복력 있는", "|allocate\n나누어 주다", "|subtle\n미묘한"},
+                {"ko", "오늘의 우리말 · 누르면 다음 말 (1/3)", "", "|금일  금(이제) + 일(날)\n오늘 · today"}};
+        for (String[] d : data) {
+            Panel pn = new Panel();
+            pn.title = d[1];
+            pn.hash = d[2];
+            pn.ko = "ko".equals(d[0]);
+            for (int i = 3; i < d.length; i++) {
+                String[] tb = d[i].split("\\|", 2);
+                pn.rows.add(row(tb[0], tb[1].replace("\\n", "\n"), d[2]));
+            }
+            out.put(d[0], pn);
+        }
+        return out;
+    }
+
+    // ---------- 공지 (고정한 것 먼저, 그다음 새것부터) ----------
+    private static Panel notices(JSONArray ns) {
+        if (ns == null || ns.length() == 0) return null;
+        List<JSONObject> list = new ArrayList<>();
+        for (int i = 0; i < ns.length(); i++) if (ns.optJSONObject(i) != null) list.add(ns.optJSONObject(i));
+        Collections.sort(list, (a, b) -> {
+            int pa = a.optBoolean("pin") ? 1 : 0, pb = b.optBoolean("pin") ? 1 : 0;
+            if (pa != pb) return pb - pa;
+            return Long.compare(b.optLong("at"), a.optLong("at"));
+        });
+        Panel pn = new Panel();
+        pn.title = "공지 " + list.size() + "개";
+        pn.hash = "#notices";
+        for (int i = 0; i < Math.min(10, list.size()); i++) {
+            JSONObject n = list.get(i);
+            SpannableStringBuilder sb = new SpannableStringBuilder((n.optBoolean("pin") ? "📌 " : "") + n.optString("title"));
+            bold(sb, 0);
+            String body = n.optString("body", "").trim();
+            if (!body.isEmpty()) sb.append("\n").append(body.length() > 120 ? body.substring(0, 120) + "…" : body);
+            pn.rows.add(row("", sb, "#notices"));
+        }
+        return pn;
     }
 
     /** 한 칸의 줄들 (위젯 목록이 채울 때 써요). */
@@ -118,23 +207,76 @@ final class Rows {
         sb.setSpan(new StyleSpan(Typeface.BOLD), from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
-    // ---------- 수업 (기본 시간표, 한 교시에 한 줄) ----------
-    private static Panel classes(JSONObject tt, LocalDateTime now) {
+    // ---------- 수업 (한 교시에 한 줄) ----------
+    // live: 드라이브 'tt' 의 날짜별 시간표(나이스). 주인은 사이트 기본 시간표(과목 이름)와 교시 시간도 써요.
+    // 다른 학교(custom)면 교시 시간이 없어서 '지금' 표시 없이 오후 4시가 지나면 다음 날을 보여 줘요.
+    private static final class Lesson {
+        String s;
+        boolean changed;
+        String orig = "";
+    }
+
+    private static JSONArray arr(JSONObject o, String k) {
+        return o == null ? null : o.optJSONArray(k);
+    }
+
+    private static List<Lesson> lessons(JSONObject table, JSONObject live, boolean owner, LocalDate d) {
+        List<Lesson> out = new ArrayList<>();
+        int w = d.getDayOfWeek().getValue();
+        if (w > 5) return out;
+        boolean custom = live != null && live.optBoolean("custom");
+        JSONArray today = arr(live == null ? null : live.optJSONObject("days"), d.toString());
+        JSONArray usual = arr(live == null ? null : live.optJSONObject("usual"), String.valueOf(w));
+        JSONArray base = custom ? usual : owner ? arr(table, String.valueOf(w)) : null;
+        if (today == null || today.length() == 0) {
+            if (base != null) for (int i = 0; i < base.length(); i++) {
+                Lesson l = new Lesson();
+                l.s = base.optString(i);
+                out.add(l);
+            }
+            return out;
+        }
+        for (int i = 0; i < today.length(); i++) {
+            String cur = today.optString(i), u = usual == null ? null : usual.optString(i, "");
+            Lesson l = new Lesson();
+            if (u == null) l.s = cur;
+            else if (cur.equals(u)) l.s = base != null && !base.optString(i, "").isEmpty() ? base.optString(i) : cur;
+            else {
+                l.s = cur.isEmpty() ? "수업 없음" : cur;
+                l.changed = true;
+                l.orig = base != null && !base.optString(i, "").isEmpty() ? base.optString(i) : u;
+            }
+            out.add(l);
+        }
+        if (usual != null) for (int i = today.length(); i < usual.length(); i++) {
+            if (usual.optString(i).isEmpty()) continue;
+            Lesson l = new Lesson();
+            l.s = "수업 없음";
+            l.changed = true;
+            l.orig = base != null && !base.optString(i, "").isEmpty() ? base.optString(i) : usual.optString(i);
+            out.add(l);
+        }
+        return out;
+    }
+
+    private static Panel classes(JSONObject tt, JSONObject live, boolean owner, LocalDateTime now) {
         JSONObject table = tt.optJSONObject("timetable");
-        if (table == null) return null;
-        JSONArray periods = tt.optJSONArray("periods");
+        boolean custom = live != null && live.optBoolean("custom");
+        if (!owner && live == null) return null;              // 친구는 학교를 정해야 보여요
+        if (owner && table == null && live == null) return null;
+        JSONArray periods = custom ? null : tt.optJSONArray("periods");
         LocalDate day = now.toLocalDate();
         LocalTime t = now.toLocalTime();
-        int w = day.getDayOfWeek().getValue();
-        JSONArray subs = w <= 5 ? table.optJSONArray(String.valueOf(w)) : null;
+        List<Lesson> subs = lessons(table, live, owner, day);
         Panel pn = new Panel();
         pn.hash = "#calendar";
         int cur = -1;
         boolean inClass = false;
-        LocalTime lastEnd = subs == null ? null : end(periods, subs.length() - 1);
-        if (subs != null && subs.length() > 0 && (lastEnd == null || t.isBefore(lastEnd))) {
+        LocalTime lastEnd = subs.isEmpty() ? null : end(periods, subs.size() - 1);
+        boolean showToday = !subs.isEmpty() && (periods == null ? t.isBefore(LocalTime.of(16, 0)) : (lastEnd == null || t.isBefore(lastEnd)));
+        if (showToday) {
             pn.title = "오늘 수업 · " + wd(day);
-            for (int i = 0; i < subs.length(); i++) {
+            if (periods != null) for (int i = 0; i < subs.size(); i++) {
                 LocalTime e = end(periods, i), s = start(periods, i);
                 if (e != null && t.isBefore(e)) {
                     cur = i;
@@ -145,18 +287,20 @@ final class Rows {
         } else {
             LocalDate d = day.plusDays(1);
             while (d.getDayOfWeek().getValue() > 5) d = d.plusDays(1);
-            subs = table.optJSONArray(String.valueOf(d.getDayOfWeek().getValue()));
+            subs = lessons(table, live, owner, d);
             pn.title = (d.equals(day.plusDays(1)) ? "내일 수업 · " : "다음 수업 · ") + wd(d);
         }
-        if (subs == null || subs.length() == 0) return null;
-        for (int i = 0; i < subs.length(); i++) {
+        if (subs.isEmpty()) return null;
+        for (int i = 0; i < subs.size(); i++) {
+            Lesson l = subs.get(i);
             SpannableStringBuilder sb = new SpannableStringBuilder();
-            sb.append(String.valueOf(i + 1)).append("  ").append(subs.optString(i));
+            sb.append(String.valueOf(i + 1)).append("  ").append(l.s);
+            if (l.changed) sb.append(l.orig.isEmpty() ? "  · 바뀜" : "  · 바뀜(" + l.orig + ")");
             if (i == cur) {
                 LocalTime s = start(periods, i);
                 sb.append(inClass ? "  · 지금" : "  · 다음" + (s == null ? "" : " " + s));
-                bold(sb, 0);
             }
+            if (i == cur || l.changed) bold(sb, 0);
             pn.rows.add(row("", sb, "#calendar"));
         }
         return pn;

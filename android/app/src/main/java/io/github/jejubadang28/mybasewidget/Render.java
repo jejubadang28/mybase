@@ -8,95 +8,168 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** 위젯의 틀(위쪽 줄, 칸들, 아래 줄)을 그려요. 칸 안의 줄은 WidgetService·Rows 가 채워요. */
+/**
+ * 위젯을 그려요. '위젯 꾸미기'에서 정한 차례대로 칸을 줄마다 놓아요:
+ * 한 줄 칸은 혼자 한 줄, 반 칸은 다음 반 칸과 나란히. 빈 칸은 건너뛰어요.
+ * 안드로이드 12 이상은 칸 안의 줄을 위젯에 바로 넣고(미리보기도 같은 방법), 그 아래는 WidgetService 가 채워요.
+ */
 final class Render {
     private Render() {}
 
     static final String EXTRA_SEC = "sec";
 
-    // Rows.SECTIONS 와 같은 차례예요: 칸 · 칸 제목 · 칸 목록
-    private static final int[] BOX = {R.id.p_classes, R.id.p_sched, R.id.p_plan, R.id.p_memo, R.id.p_study, R.id.p_words, R.id.p_ko};
-    private static final int[] TITLE = {R.id.t_classes, R.id.t_sched, R.id.t_plan, R.id.t_memo, R.id.t_study, R.id.t_words, R.id.t_ko};
-    private static final int[] LIST = {R.id.l_classes, R.id.l_sched, R.id.l_plan, R.id.l_memo, R.id.l_study, R.id.l_words, R.id.l_ko};
-    private static final int[] ROW = {R.id.r1, R.id.r2, R.id.r3, R.id.r4};
+    private static final int[] SLOT = {R.id.s0, R.id.s1, R.id.s2, R.id.s3, R.id.s4, R.id.s5, R.id.s6, R.id.s7, R.id.s8, R.id.s9, R.id.s10, R.id.s11, R.id.s12, R.id.s13, R.id.s14, R.id.s15};
+    private static final int[] SLOT_T = {R.id.st0, R.id.st1, R.id.st2, R.id.st3, R.id.st4, R.id.st5, R.id.st6, R.id.st7, R.id.st8, R.id.st9, R.id.st10, R.id.st11, R.id.st12, R.id.st13, R.id.st14, R.id.st15};
+    private static final int[] SLOT_L = {R.id.sl0, R.id.sl1, R.id.sl2, R.id.sl3, R.id.sl4, R.id.sl5, R.id.sl6, R.id.sl7, R.id.sl8, R.id.sl9, R.id.sl10, R.id.sl11, R.id.sl12, R.id.sl13, R.id.sl14, R.id.sl15};
+    private static final int[] ROW = {R.id.r0, R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6, R.id.r7};
+    private static final int[] BG = {R.drawable.bg_r0, R.drawable.bg_r1, R.drawable.bg_r2};
+    private static final int[][] PANEL = {
+            {R.drawable.panel_fill_r0, R.drawable.panel_fill_r1, R.drawable.panel_fill_r2},
+            {R.drawable.panel_line_r0, R.drawable.panel_line_r1, R.drawable.panel_line_r2}};
 
-    /** 칸들의 목록 id (위젯이 새 자료를 다시 읽게 할 때 써요) */
-    static int[] listIds(Context c) {
-        return LIST;
+    static boolean inline() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+    }
+
+    static int[] ids(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        int[] ids = m.getAppWidgetIds(new ComponentName(c, WidgetProvider.class));
+        return ids == null ? new int[0] : ids;
     }
 
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        int[] ids = m.getAppWidgetIds(new ComponentName(c, WidgetProvider.class));
-        if (ids == null || ids.length == 0) return;
-        for (int id : ids) m.updateAppWidget(id, build(c, id));
-        for (int l : listIds(c)) m.notifyAppWidgetViewDataChanged(ids, l);
+        int[] ids = ids(c);
+        if (ids.length == 0) return;
+        for (int id : ids) {
+            try {
+                m.updateAppWidget(id, build(c, id, Config.load(c, id), false));
+            } catch (RuntimeException e) {
+                // 한 위젯이 실패해도 다른 위젯은 그려요
+            }
+        }
+        if (!inline()) for (int l : SLOT_L) m.notifyAppWidgetViewDataChanged(ids, l);
     }
 
-    static RemoteViews build(Context c, int id) {
+    private static boolean night(Context c) {
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** 낮·밤 색. 안드로이드 12 이상은 밤 모드가 바뀌면 저절로 바뀌어요. */
+    private static void textColor(RemoteViews v, int id, int day, int night, boolean isNight) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) v.setColorInt(id, "setTextColor", day, night);
+        else v.setTextColor(id, isNight ? night : day);
+    }
+
+    private static void size(RemoteViews v, int id, float sp) {
+        v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp);
+    }
+
+    /** 칸 안의 한 줄 */
+    static RemoteViews item(Context c, Rows.Row r, Config cfg) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.row_item);
+        float t = cfg.text();
+        size(v, R.id.row_title, Math.max(9f, t - 3f));
+        size(v, R.id.row_body, t);
+        v.setTextViewText(R.id.row_title, r.title);
+        v.setViewVisibility(R.id.row_title, r.title.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.row_body, r.body);
+        v.setViewVisibility(R.id.row_body, r.body == null || r.body.length() == 0 ? View.GONE : View.VISIBLE);
+        v.setInt(R.id.row, "setBackgroundResource", r.bg);
+        Intent fill = new Intent();
+        if (r.ko) fill.putExtra(ClickActivity.EXTRA_KO, true);
+        else fill.putExtra(ClickActivity.EXTRA_HASH, r.hash == null ? "" : r.hash);
+        v.setOnClickFillInIntent(R.id.row, fill);
+        return v;
+    }
+
+    /**
+     * 위젯 하나를 그려요. preview 면 '위젯 꾸미기' 화면의 미리보기예요
+     * (비어 있는 칸도 보여 주고, 칸 안의 줄을 바로 넣어요).
+     */
+    static RemoteViews build(Context c, int id, Config cfg, boolean preview) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         SharedPreferences p = Data.prefs(c);
-        boolean on = Data.connected(c);
+        boolean on = Data.connected(c), isNight = night(c);
+        float t = cfg.text();
+        int tDay = cfg.titleColor(false), tNight = cfg.titleColor(true);
 
+        // 바탕: 모서리와 비침
+        int alpha = Config.BG_ALPHA[Config.clamp(cfg.bg, Config.BG_ALPHA.length)];
+        v.setImageViewResource(R.id.bg, BG[Config.clamp(cfg.round, BG.length)]);
+        v.setInt(R.id.bg, "setImageAlpha", alpha);
+        v.setViewVisibility(R.id.bg, alpha == 0 ? View.GONE : View.VISIBLE);
+
+        // 위쪽 줄
+        v.setViewVisibility(R.id.header, cfg.header ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.date, new SimpleDateFormat("M월 d일 (E)", Locale.KOREAN).format(new Date()));
+        size(v, R.id.brand, t + 2f);
+        size(v, R.id.dot, t + 2f);
+        size(v, R.id.date, Math.max(10f, t - 1f));
+        size(v, R.id.refresh, t + 6f);
+        textColor(v, R.id.brand, tDay, tNight, isNight);
 
-        // 칸들: 빈 칸은 숨기고, 같은 줄의 다른 칸이 그 자리까지 넓어져요
-        Map<String, Rows.Panel> panels = on ? safePanels(c) : new java.util.HashMap<>();
-        for (int i = 0; i < Rows.SECTIONS.length; i++) {
-            String sec = Rows.SECTIONS[i];
-            Rows.Panel pn = panels.get(sec);
-            int box = BOX[i], list = LIST[i], title = TITLE[i];
-            if (pn == null) {
-                v.setViewVisibility(box, View.GONE);
-                continue;
-            }
-            v.setViewVisibility(box, View.VISIBLE);
-            v.setTextViewText(title, pn.title);
-            if (pn.ko) {
-                v.setOnClickPendingIntent(title, koNext(c, 40));
+        // 칸들
+        Map<String, Rows.Panel> panels = on || preview ? safePanels(c, preview) : new HashMap<>();
+        List<Config.Panel> vis = new ArrayList<>();
+        for (Config.Panel cp : cfg.panels) if (cp.on && panels.containsKey(cp.s)) vis.add(cp);
+        for (int s : SLOT) v.setViewVisibility(s, View.GONE);
+        int row = 0, i = 0;
+        while (i < vis.size() && row < ROW.length) {
+            Config.Panel a = vis.get(i);
+            boolean pair = !a.full && i + 1 < vis.size() && !vis.get(i + 1).full;
+            float weight = Config.HEIGHTS[Config.clamp(a.h, Config.HEIGHTS.length)];
+            place(c, v, id, 2 * row, a.s, panels.get(a.s), cfg, isNight, preview);
+            if (pair) {
+                Config.Panel b = vis.get(i + 1);
+                weight = Math.max(weight, Config.HEIGHTS[Config.clamp(b.h, Config.HEIGHTS.length)]);
+                place(c, v, id, 2 * row + 1, b.s, panels.get(b.s), cfg, isNight, preview);
+                i += 2;
             } else {
-                v.setOnClickPendingIntent(title, open(c, pn.hash, 30 + i));
+                i += 1;
             }
-            Intent svc = new Intent(c, WidgetService.class)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    .putExtra(EXTRA_SEC, sec);
-            svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
-            v.setRemoteAdapter(list, svc);
-            Intent tpl = new Intent(c, ClickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            v.setPendingIntentTemplate(list, PendingIntent.getActivity(c, 20 + i, tpl,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
+            v.setViewVisibility(ROW[row], View.VISIBLE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) v.setViewLayoutWeight(ROW[row], weight);
+            row++;
         }
-        boolean[] rowOn = {
-                panels.containsKey("classes") || panels.containsKey("sched"),
-                panels.containsKey("plan") || panels.containsKey("memo"),
-                panels.containsKey("study") || panels.containsKey("words"),
-                panels.containsKey("ko")};
-        boolean any = false;
-        for (int i = 0; i < rowOn.length; i++) {
-            v.setViewVisibility(ROW[i], rowOn[i] ? View.VISIBLE : View.GONE);
-            any |= rowOn[i];
-        }
+        for (int r = row; r < ROW.length; r++) v.setViewVisibility(ROW[r], View.GONE);
+        boolean any = row > 0;
         v.setViewVisibility(R.id.empty, any ? View.GONE : View.VISIBLE);
-        v.setTextViewText(R.id.empty, on ? "↻ 를 눌러 새로 고쳐 주세요" : "MY BASE → 나 → 위젯 연결을 눌러 주세요");
+        size(v, R.id.empty, t + 1f);
+        v.setTextViewText(R.id.empty, !on ? "MY BASE → 나 → 위젯 연결을 눌러 주세요"
+                : vis.isEmpty() && !cfg.panels.isEmpty() && !panels.isEmpty() ? "보이는 칸이 없어요. 위젯 앱 → 위젯 꾸미기에서 칸을 켜 주세요"
+                : "↻ 를 눌러 새로 고쳐 주세요");
 
-        // 아래 줄: 상태
+        // 아래 줄: 상태 (위쪽 줄을 숨기면 문제가 있을 때만)
         String status;
+        boolean problem = true;
         if (!on) status = "아직 연결 안 됨";
         else if (p.getBoolean("busy", false)) status = "새로 고치는 중…";
         else if (p.getString("err", null) != null) status = p.getString("err", "");
-        else if (p.getLong("at", 0) > 0) status = new SimpleDateFormat("HH:mm", Locale.KOREAN).format(new Date(p.getLong("at", 0))) + "에 새로 고침";
-        else status = "아직 받아 온 자료가 없어요";
+        else if (p.getLong("at", 0) > 0) {
+            status = new SimpleDateFormat("HH:mm", Locale.KOREAN).format(new Date(p.getLong("at", 0))) + "에 새로 고침"
+                    + ("friend".equals(p.getString("role", "")) && !p.getString("name", "").isEmpty() ? " · " + p.getString("name", "") : "");
+            problem = false;
+        } else status = "아직 받아 온 자료가 없어요";
+        if (preview && !on) status = "보기 자료예요 · 연결하면 내 자료가 나와요";
         v.setTextViewText(R.id.status, status);
+        v.setViewVisibility(R.id.status, cfg.header || problem ? View.VISIBLE : View.GONE);
+        size(v, R.id.status, Math.max(9f, t - 3f));
 
         // 누르면
         v.setOnClickPendingIntent(R.id.header, open(c, "", 1));
@@ -113,11 +186,41 @@ final class Render {
         return v;
     }
 
-    private static Map<String, Rows.Panel> safePanels(Context c) {
+    private static void place(Context c, RemoteViews v, int widgetId, int slot, String sec, Rows.Panel pn,
+                              Config cfg, boolean isNight, boolean preview) {
+        int box = SLOT[slot], title = SLOT_T[slot], list = SLOT_L[slot];
+        v.setViewVisibility(box, View.VISIBLE);
+        int style = Config.clamp(cfg.panel, Config.PANEL_NAMES.length), r = Config.clamp(cfg.round, 3);
+        v.setInt(box, "setBackgroundResource", style < PANEL.length ? PANEL[style][r] : 0);
+        v.setTextViewText(title, pn.title);
+        size(v, title, Math.max(9f, cfg.text() - 2f));
+        textColor(v, title, cfg.titleColor(false), cfg.titleColor(true), isNight);
+        if (pn.ko) v.setOnClickPendingIntent(title, koNext(c, 40));
+        else v.setOnClickPendingIntent(title, open(c, pn.hash, 30 + slot));
+        if (inline() || preview) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                RemoteViews.RemoteCollectionItems.Builder b = new RemoteViews.RemoteCollectionItems.Builder()
+                        .setHasStableIds(false).setViewTypeCount(1);
+                for (int k = 0; k < pn.rows.size(); k++) b.addItem(k, item(c, pn.rows.get(k), cfg));
+                v.setRemoteAdapter(list, b.build());
+            }
+        } else {
+            Intent svc = new Intent(c, WidgetService.class)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    .putExtra(EXTRA_SEC, sec);
+            svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
+            v.setRemoteAdapter(list, svc);
+        }
+        Intent tpl = new Intent(c, ClickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setPendingIntentTemplate(list, PendingIntent.getActivity(c, 20 + slot, tpl,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
+    }
+
+    private static Map<String, Rows.Panel> safePanels(Context c, boolean preview) {
         try {
-            return Rows.build(c);
+            return Rows.build(c, preview);
         } catch (RuntimeException e) {
-            return new java.util.HashMap<>();
+            return new HashMap<>();
         }
     }
 

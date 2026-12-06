@@ -19,6 +19,16 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onDeleted(Context c, int[] ids) {
+        Config.forget(c, ids);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle options) {
+        Render.updateAll(c);
+    }
+
+    @Override
     public void onEnabled(Context c) {
         RefreshJob.schedulePeriodic(c);
     }
