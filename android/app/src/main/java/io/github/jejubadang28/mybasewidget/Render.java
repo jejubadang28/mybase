@@ -66,6 +66,31 @@ final class Render {
         if (!inline()) for (int l : SLOT_L) m.notifyAppWidgetViewDataChanged(ids, l);
     }
 
+    /** 위젯 높이(dp). 홈 화면이 알려 준 값, 모르면 4×4 칸쯤. 꾸미기 미리보기도 같은 값을 써요. */
+    static int heightDp(Context c, int id) {
+        int h = 0;
+        if (id > 0) {
+            try {
+                h = AppWidgetManager.getInstance(c).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return h >= 100 ? h : Math.round(widthDp(c, id) * 1.1f);
+    }
+
+    static int widthDp(Context c, int id) {
+        int w = 0;
+        if (id > 0) {
+            try {
+                w = AppWidgetManager.getInstance(c).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+            } catch (RuntimeException ignored) {
+            }
+        }
+        if (w >= 120) return w;
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        return Math.round(dm.widthPixels / dm.density - 32f);
+    }
+
     private static boolean night(Context c) {
         return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
@@ -130,6 +155,7 @@ final class Render {
         for (Config.Panel cp : cfg.panels) if (cp.on && panels.containsKey(cp.s)) vis.add(cp);
         for (int s : SLOT) v.setViewVisibility(s, View.GONE);
         int row = 0, i = 0;
+        float[] weights = new float[ROW.length];
         while (i < vis.size() && row < ROW.length) {
             Config.Panel a = vis.get(i);
             boolean pair = !a.full && i + 1 < vis.size() && !vis.get(i + 1).full;
@@ -144,7 +170,7 @@ final class Render {
                 i += 1;
             }
             v.setViewVisibility(ROW[row], View.VISIBLE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) v.setViewLayoutWeight(ROW[row], weight);
+            weights[row] = weight;
             row++;
         }
         for (int r = row; r < ROW.length; r++) v.setViewVisibility(ROW[r], View.GONE);
@@ -168,8 +194,22 @@ final class Render {
         } else status = "아직 받아 온 자료가 없어요";
         if (preview && !on) status = "보기 자료예요 · 연결하면 내 자료가 나와요";
         v.setTextViewText(R.id.status, status);
-        v.setViewVisibility(R.id.status, cfg.header || problem ? View.VISIBLE : View.GONE);
+        boolean statusOn = cfg.header || problem;
+        v.setViewVisibility(R.id.status, statusOn ? View.VISIBLE : View.GONE);
         size(v, R.id.status, Math.max(9f, t - 3f));
+
+        // 줄 높이(작게·보통·크게): 안드로이드 12 이상만. 줄마다 1 씩 나눠 가지는 남는 자리를 빼 두고
+        // 높이를 정해서, 위젯 크기를 조금 잘못 짐작해도 칸이 넘치지 않고 비율만 조금 달라져요.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && row > 0) {
+            float total = heightDp(c, id) - 14f - (cfg.header ? (t + 2f) * 1.5f + 4f : 0f) - (statusOn ? (t - 3f) * 1.5f + 2f : 0f);
+            if (total < 60f) total = 60f;
+            float sum = 0f, min = Float.MAX_VALUE;
+            for (int r = 0; r < row; r++) sum += weights[r];
+            for (int r = 0; r < row; r++) min = Math.min(min, total * weights[r] / sum);
+            for (int r = 0; r < row; r++) {
+                v.setViewLayoutHeight(ROW[r], total * weights[r] / sum - min * 0.5f, TypedValue.COMPLEX_UNIT_DIP);
+            }
+        }
 
         // 누르면
         v.setOnClickPendingIntent(R.id.header, open(c, "", 1));

@@ -142,20 +142,7 @@ public class SettingsActivity extends Activity {
 
     /** 실제 위젯 크기(px). 모르면 4×4 칸쯤으로 봐요. */
     private int[] widgetSize() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int wDp = 0, hDp = 0;
-        if (widgetId > 0) {
-            try {
-                Bundle o = AppWidgetManager.getInstance(this).getAppWidgetOptions(widgetId);
-                wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
-                hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-            } catch (RuntimeException ignored) {
-            }
-        }
-        float screenDp = dm.widthPixels / dm.density;
-        if (wDp < 120) wDp = Math.round(screenDp - 32);
-        if (hDp < 100) hDp = Math.round(wDp * 1.1f);
-        return new int[]{dp(wDp), dp(hDp)};
+        return new int[]{dp(Render.widthDp(this, widgetId)), dp(Render.heightDp(this, widgetId))};
     }
 
     // ---------- 고르는 칸들 ----------
