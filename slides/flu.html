@@ -257,7 +257,7 @@ body.study #prog,body.study #notes{display:none}
 #tbar .pg b{display:block;font-family:"Noto Sans KR",sans-serif;font-weight:500;
   font-size:14px;color:var(--ink);margin-top:3px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
-#hint{position:fixed;left:12px;right:12px;top:12px;z-index:53;
+#hint{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:53;
   background:rgba(24,22,18,.92);color:#F7F5EF;font-size:14px;line-height:1.55;
   padding:11px 14px;display:none;text-align:center}
 #hint.on{display:block}
@@ -277,6 +277,8 @@ body.touch.study #bar,body.touch.study #bar2{display:flex;position:fixed;bottom:
 body.touch.study #bar{left:10px} body.touch.study #bar2{right:10px}
 #tMore{font-size:22px!important;min-width:56px!important}
 body.touch #bar button,body.touch #bar2 button{padding:9px 13px;font-size:15px}
+/* 노트 닫기 단추는 좁은 화면에서 노트를 열었을 때만 (넓은 화면에서 왼쪽 위에 맨 단추가 떠 있었어요) */
+#nClose{display:none}
 body.touch #bLaser,body.touch #bFull{display:none}
 body.touch.study #tbar,body.touch.study #hint{display:none}
 body.study #stage{touch-action:auto}
@@ -1057,7 +1059,7 @@ ovw.addEventListener('click',e=>{ if(e.target===ovw){ ovw.classList.remove('on')
 /* ===== 한눈에 보기 · 인쇄 ===== */
 let study=false;
 function fitStudy(){ const k=Math.min(1,(innerWidth-(coarse?16:40))/1920);
-  stage.style.transform=`scale(${k})`; stage.style.left=((innerWidth-1920*k)/2)+'px';
+  stage.style.transform=`scale(${k})`; stage.style.left=((innerWidth-1920*k)/2)+'px'; stage.style.top='12px';
   document.body.style.height=(slides.length*1104*k+40)+'px'; }
 function toggleStudy(){
   study=!study; document.body.classList.toggle('study',study);

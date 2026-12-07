@@ -1165,3 +1165,9 @@ body.no-plan [data-nav="plan"], body.no-plan a[href="#plan"], body.no-plan #home
 .bk-extra .bk-bonus { margin-top: 14px; }
 
 .ac-warn { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #FFF4E5; color: #8A4B00; font-size: 13.5px; line-height: 1.5; }
+
+/* 로그인 화면: 로그인 없이 공개 자료실로 */
+.auth-public { display: inline-flex; align-items: center; min-height: 44px; margin-top: 18px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 22px; color: var(--link); font-size: 14px; text-decoration: none; }
+
+/* 폰에서 어떤 글이 화면보다 넓어져도 페이지 전체가 줄어 보이지 않게, 넘친 것만 잘라요 */
+body { overflow-x: clip; }
