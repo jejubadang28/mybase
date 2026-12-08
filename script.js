@@ -78,7 +78,7 @@
   /* 자료실·발표 권한 단계(주인이 계정마다 정해요): public 공개만 보기 / all 비공개까지 보기 / upload 올리기까지 */
   var LEVEL = OWNER ? 'upload' : (['public', 'all', 'upload'].indexOf(ME.level) !== -1 ? ME.level : 'public');
   function canUpload(menu) { return OWNER || (LEVEL === 'upload' && can(menu)); }
-  var VIEW_MENU = { calendar: 'calendar', event: 'calendar', reading: 'reading', read: 'reading', drill: 'reading', roots: 'reading', test: 'reading', book: 'reading', files: 'files', slides: 'slides', diary: 'diary', 'diary-day': 'diary', plan: 'plan' };
+  var VIEW_MENU = { calendar: 'calendar', event: 'calendar', reading: 'reading', read: 'reading', drill: 'reading', roots: 'reading', test: 'reading', book: 'reading', words: 'reading', files: 'files', slides: 'slides', diary: 'diary', 'diary-day': 'diary', plan: 'plan' };
   function viewAllowed(v) { return v === 'accounts' ? (AUTH && OWNER) : (!VIEW_MENU[v] || can(VIEW_MENU[v])); }
   if (AUTH) {
     document.body.classList.add(OWNER ? 'is-owner' : 'is-guest');
@@ -1905,7 +1905,7 @@
       var before = readings.map(function (r) { return r.date; });
       mergeDrive(c); initReadingUI();
       var h = location.hash, m = /^#read-(.+)$/.exec(h);
-      if (routeFn && (h === '#reading' || h === '#roots' || h === '#test' || h === '#book' || (h === '#drill' && !drill.round) || (m && before.indexOf(m[1]) === -1))) routeFn(true);
+      if (routeFn && (h === '#reading' || h === '#roots' || h === '#test' || h === '#book' || h === '#words' || (h === '#drill' && !drill.round) || (m && before.indexOf(m[1]) === -1))) routeFn(true);
     }).catch(function () {});
   }
   function startReading(d) {
@@ -1922,7 +1922,7 @@
       document.getElementById('rd-latest').textContent = '읽기 자료를 불러오는 중이에요…';
       loadReadingFiles().then(function (d) {
         startReading(d);
-        if (routeFn && /^#(read-|drill|roots|test|book)/.test(location.hash)) routeFn(true);
+        if (routeFn && /^#(read-|drill|roots|test|book|words)/.test(location.hash)) routeFn(true);
       }).catch(function () {
         setReading(null);
         document.getElementById('rd-latest').textContent = '읽기 자료를 불러오지 못했어요. reading 폴더에 index.json이 있는지 확인해 주세요.';
@@ -1969,11 +1969,13 @@
     var b = t.indexOf('. ', i); b = b < 0 ? t.length : b + 1;
     return t.slice(a, b).trim();
   }
-  function openCard(node, word, label) {
+  /* opts.save 가 있으면(오늘의 문제 지문) 그 함수로 저장하고, opts.saved 로 이미 저장했는지 알려 줘요. */
+  function openCard(node, word, label, opts) {
     if (wordBtn) { wordBtn.classList.remove('on'); if (wordBtn.tagName === 'BUTTON') wordBtn.setAttribute('aria-expanded', 'false'); }
     wordBtn = node; node.classList.add('on'); if (node.tagName === 'BUTTON') node.setAttribute('aria-expanded', 'true');
-    wcCtx = { word: word, node: node };
-    var done = savedWords().indexOf(word.toLowerCase()) !== -1;
+    wcCtx = { word: word, node: node, save: opts && opts.save };
+    if (!opts || !opts.sentence) { $('wc-s').hidden = true; $('wc-s').textContent = ''; }
+    var done = opts && opts.save ? !!opts.saved : savedWords().indexOf(word.toLowerCase()) !== -1;
     var sv = $('wc-save'); sv.disabled = done; sv.textContent = done ? '복습에 넣었어요' : label;
     wordCard.classList.add('show');
   }
@@ -1992,6 +1994,12 @@
     openCard(span, w, '모르는 단어로 저장');
   }
   function saveUnknownWord() {
+    if (wcCtx && wcCtx.save) {
+      wcCtx.save();
+      $('wc-save').disabled = true; $('wc-save').textContent = '모르는 단어에 넣었어요';
+      toast('저장했어요. 모르는 단어에서 문장과 함께 다시 볼 수 있어요.');
+      return;
+    }
     var r = curReading(); if (!r || !wcCtx) return;
     var m = marksFor(r.date, true), w = wcCtx.word, art = wcCtx.node.closest('article');
     if (!m.unknown.some(function (u) { return String(u.word).toLowerCase() === w.toLowerCase(); })) {
@@ -3437,7 +3445,7 @@
     var B = r.book, pg = bkPages(B.items);
     return (B.mode === 'review' ? '다시 풀 문제 ' : '오늘의 문제 ') + B.items.length + '개' + (pg ? ' · ' + pg : '');
   }
-  function bkAfter() { if (document.body.getAttribute('data-view') === 'book') bkSummary(bookReading()); renderHomeStudy(); syncShade(); }
+  function bkAfter() { if (document.body.getAttribute('data-view') === 'book') bkDots(); renderHomeStudy(); syncShade(); }
   function bookItem(r, it, bonus, pic) {
     var key = bkKey(it), saved = bkMarks(r.date)[key] || null;
     var card = el('div', 'bk-item' + (bonus ? ' bonus' : ''));
@@ -3605,81 +3613,581 @@
     if (saved && saved.text) show(saved.text, saved.self);
     return card;
   }
-  function bkSummary(r) {
-    var out = $('bk-sum'); if (!out) return;
-    out.textContent = '';
-    if (!r) return;
-    var s = bkState(r);
-    if (s.done < s.n) { out.appendChild(el('span', 'muted', s.itemsDone + ' / ' + s.items + ' 풀었어요' + (s.write ? (s.writeDone ? ' · 영작 했어요' : ' · 영작 남았어요') : ''))); return; }
-    var selfOnly = r.book.items.every(function (it) { return it.kind === 'self' || !it.answer; });
-    out.appendChild(el('b', '', selfOnly ? '오늘 몫을 다 했어요' : s.items + '문항 중 ' + s.right + '개 맞았어요' + (s.write ? ' · 영작도 썼어요' : '')));
-    if (!selfOnly && s.right < s.items) out.appendChild(el('span', 'muted', '틀린 문항은 일요일에 다시 나와요.'));
+  /* ---------- 오늘의 문제: 아침 읽기처럼 따로 들어가서 한 문제씩 풀어요 ----------
+     처음(start) → 한 문제씩(solve) → 다 풀었어요(done). 지문은 book/text.bin(사진과 같은 열쇠로 잠금)을 풀어서 글로 보여 줘요.
+     text.bin 의 문항: { src, q, lead, p:[문단], given, parts:{A,B,C}, box, notes, opts:[5], same }
+       p 안의 [[①|worse]] 는 밑줄 친 낱말, [[_]] 는 빈칸. same 이 있으면 그 문항의 지문을 같이 써요(5장 장문).
+     지문 속 단어를 누르면 뜻(단어장·읽기에서 아는 경우)과 그 문장이 나오고, '모르는 단어로 저장'하면
+     문장째 marks[오늘].unknown 에 들어가요(드라이브 readmarks 로 올라가서 다음 날 아침 단어장에 들어가요). */
+  var BK = { stage: 'start', i: 0, date: '' }, bkText = null, bkTextP = null, bkTextK = '', bkCur = null;
+  function bkTextLoad(man, k) {
+    if (!man || !man.text || !k || !window.TextDecoder) return Promise.resolve(null);
+    if (bkText && bkTextK === k) return Promise.resolve(bkText);
+    if (!bkTextP || bkTextK !== k) {
+      bkTextK = k;
+      bkTextP = Promise.all([
+        fetch('book/' + man.text).then(function (res) { if (!res.ok) throw new Error('글 없음'); return res.arrayBuffer(); }),
+        bkCryptoKey(k)
+      ]).then(function (x) {
+        var buf = new Uint8Array(x[0]);
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, x[1], buf.slice(12));
+      }).then(function (plain) {
+        bkText = JSON.parse(new TextDecoder().decode(plain)).items || {};
+        return bkText;
+      }).catch(function () { bkTextP = null; return null; });
+    }
+    return bkTextP;
   }
-  function renderBook() {
-    var box = $('bk-list'); if (!box) return;
-    box.textContent = ''; $('bk-more').textContent = ''; bkTurn++;
-    var r = bookReading(), B = r && r.book;
-    $('bk-howto').hidden = !B;
-    if (!B) {
+  function bkExtras(B) {
+    var extra = [];
+    if (Array.isArray(B.bonus) && B.bonus.length) extra.push({ stage: B.stage, items: B.bonus });
+    (Array.isArray(B.more) ? B.more : []).forEach(function (g) { if (g && Array.isArray(g.items) && g.items.length) extra.push(g); });
+    return extra;
+  }
+  function bkShown(r, extra) {
+    var bm = bkMarks(r.date), shown = 0;
+    extra.forEach(function (g, i) { if (g.items.some(function (it) { return bm[bkKey(it)]; })) shown = i + 1; });
+    try { shown = Math.max(shown, Number(localStorage.getItem('mb-bk-more:' + r.date)) || 0); } catch (e) {}
+    return Math.min(shown, extra.length);
+  }
+  /* 푸는 차례: 오늘 문항 → 주제문 영작 → 더 풀기로 연 묶음 */
+  function bkSeq(r) {
+    var B = r.book, seq = B.items.map(function (it) { return { it: it, bonus: false }; });
+    if (bkWrite(r)) seq.push({ write: bkWrite(r) });
+    var extra = bkExtras(B), shown = bkShown(r, extra);
+    for (var g = 0; g < shown; g++) extra[g].items.forEach(function (it) { seq.push({ it: it, bonus: true, group: g }); });
+    return seq;
+  }
+  function bkEntryState(r, e) {
+    if (e.write) { var wm = bkWriteMark(r); return wm && wm.text ? 'done' : ''; }
+    var m = bkMarks(r.date)[bkKey(e.it)];
+    return m && m.status ? m.status : '';
+  }
+  function bkStage(s) {
+    BK.stage = s;
+    ['start', 'solve', 'done'].forEach(function (x) { $('bk-stage-' + x).hidden = x !== s; });
+    hideWord();
+  }
+  function bkGo(i) {
+    var r = bkCur && bkCur.r; if (!r) return;
+    var seq = bkSeq(r);
+    if (i >= seq.length) { bkStage('done'); bkRenderDone(); window.scrollTo(0, 0); return; }
+    BK.i = Math.max(0, i); bkStage('solve'); bkRenderQ();
+    window.scrollTo(0, 0);
+  }
+  function bkDots() {
+    var r = bkCur && bkCur.r, box = $('bk-dots'); if (!r || !box || BK.stage !== 'solve') return;
+    var seq = bkSeq(r); box.textContent = '';
+    seq.forEach(function (e, i) {
+      var d = el('i', i === BK.i ? 'cur' : (bkEntryState(r, e) ? 'done' : ''));
+      box.appendChild(d);
+    });
+    box.setAttribute('aria-label', seq.length + '개 중 ' + (BK.i + 1) + '번째');
+    $('bk-pos').textContent = (BK.i + 1) + ' / ' + seq.length;
+    var nx = $('bk-next'), cur = seq[BK.i], st = cur && bkEntryState(r, cur);
+    nx.textContent = BK.i >= seq.length - 1 ? '다 풀었어요' : '다음';
+    nx.classList.toggle('outline', !st); nx.classList.toggle('primary', !!st);
+    $('bk-prev').style.visibility = BK.i > 0 ? 'visible' : 'hidden';
+  }
+
+  /* ----- 지문 그리기 ----- */
+  var BK_TOK = /\[\[_\]\]|\[\[([^|\]]+)\|([^\]]+)\]\]/g;
+  function bkWordSpans(parent, text) {
+    String(text).split(/([A-Za-z][A-Za-z'’-]*)/).forEach(function (x, i) {
+      if (!x) return;
+      if (i % 2) parent.appendChild(el('span', 'pw', x)); else parent.appendChild(document.createTextNode(x));
+    });
+  }
+  function bkRich(text) {
+    var frag = document.createDocumentFragment(), last = 0, m;
+    BK_TOK.lastIndex = 0;
+    while ((m = BK_TOK.exec(text))) {
+      if (m.index > last) bkWordSpans(frag, text.slice(last, m.index));
+      if (m[0] === '[[_]]') { var bl = el('span', 'bk-blank', '     '); bl.setAttribute('aria-label', '빈칸'); frag.appendChild(bl); }
+      else {
+        var u = el('span', 'bk-ul');
+        u.appendChild(el('span', 'bk-ulno', m[1])); u.appendChild(document.createTextNode(' '));
+        bkWordSpans(u, m[2]); frag.appendChild(u);
+      }
+      last = BK_TOK.lastIndex;
+    }
+    if (last < text.length) bkWordSpans(frag, text.slice(last));
+    return frag;
+  }
+  function bkPassage(t) {
+    var box = el('div', 'bk-pass'); box.setAttribute('lang', 'en');
+    if (t.given) { var gv = el('div', 'bk-given'); var gp = el('p'); gp.appendChild(bkRich(t.given)); gv.appendChild(gp); box.appendChild(gv); }
+    (t.p || []).forEach(function (para) { var p = el('p'); p.appendChild(bkRich(para)); box.appendChild(p); });
+    if (t.parts) ['A', 'B', 'C'].forEach(function (k) {
+      if (!t.parts[k]) return;
+      var d = el('div', 'bk-part'); d.appendChild(el('b', 'bk-plabel', '(' + k + ')'));
+      var p = el('p'); p.appendChild(bkRich(t.parts[k])); d.appendChild(p); box.appendChild(d);
+    });
+    if (t.notes && t.notes.length) {
+      var n = el('div', 'bk-notes'); n.setAttribute('lang', 'ko');
+      t.notes.forEach(function (x) { n.appendChild(el('span', '', x)); }); box.appendChild(n);
+    }
+    if (t.box) {
+      var bx = el('div', 'bk-box');
+      t.box.split(/(\([AB]\))/).forEach(function (x) {
+        if (!x) return;
+        if (/^\([AB]\)$/.test(x)) {
+          var g = el('span', 'bk-gap'); g.setAttribute('data-g', x.charAt(1));
+          g.appendChild(el('b', '', x)); g.appendChild(el('span', 'bk-gapw', '    '));
+          bx.appendChild(g);
+        } else bkWordSpans(bx, x);
+      });
+      box.appendChild(bx);
+    }
+    return box;
+  }
+  /* 누른 단어가 든 문장(밑줄 번호·빈칸은 정리해서) */
+  function bkSentence(node) {
+    var p = node.closest('p, .bk-box'); if (!p) return '';
+    var rg = document.createRange(); rg.setStart(p, 0); rg.setEnd(node, 0);
+    var all = p.textContent, at = rg.toString().length, a = 0, b = all.length, re = /[.!?][”’"]?\s+(?=[“"‘(]?[A-Z])/g, m;
+    while ((m = re.exec(all))) { var end = m.index + m[0].length; if (end <= at) a = end; else { b = m.index + m[0].trimEnd().length; break; } }
+    return all.slice(a, b).replace(/[①②③④⑤]\s?/g, '').replace(/\(([a-e])\)\s/g, '').replace(/ +/g, '_____').replace(/\s+/g, ' ').trim();
+  }
+
+  /* ----- 단어 뜻 찾기: 문항 단어 → 단어장 → 읽기 gloss → 내가 적은 뜻 ----- */
+  function lemmaCands(w) {
+    w = String(w || '').toLowerCase().replace(/’/g, "'").replace(/'s$/, '');
+    var c = [w];
+    function add(x) { if (x && x.length > 1 && c.indexOf(x) === -1) c.push(x); }
+    if (/ies$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/ied$/.test(w)) add(w.slice(0, -3) + 'y');
+    if (/es$/.test(w)) add(w.slice(0, -2));
+    if (/s$/.test(w)) add(w.slice(0, -1));
+    if (/ed$/.test(w)) { add(w.slice(0, -2)); add(w.slice(0, -1)); }
+    if (/ing$/.test(w)) { add(w.slice(0, -3)); add(w.slice(0, -3) + 'e'); }
+    if (/ly$/.test(w)) add(w.slice(0, -2));
+    c.slice().forEach(function (x) { if (/([b-df-hj-np-tv-z])\1$/.test(x)) add(x.slice(0, -1)); });
+    return c;
+  }
+  var wDict = null, wDictSig = '';
+  function wordDict() {
+    var sig = readings.length + ':' + ((R && R.wordbook) || []).length;
+    if (wDict && wDictSig === sig) return wDict;
+    wDict = {}; wDictSig = sig;
+    function put(k, v) { if (k && v && v.ko) wDict[String(k).toLowerCase()] = v; }
+    readings.slice().reverse().forEach(function (r) {
+      var B = r.book; if (!B) return;
+      [].concat(B.items || [], B.bonus || []).forEach(function (it) { (it.words || []).forEach(function (x) { put(x.w || x.word, { lemma: x.w || x.word, ko: x.ko || '' }); }); });
+    });
+    readings.slice().reverse().forEach(function (r) {
+      Object.keys(r.gloss || {}).forEach(function (k) { var g = r.gloss[k]; if (g) put(k, { lemma: k, ko: g.ko || '', parts: g.parts || '', note: g.note || '' }); });
+    });
+    ((R && R.wordbook) || []).forEach(function (x) { if (x && x.word) put(x.word, { lemma: x.word, ko: x.ko || '', parts: x.parts || '' }); });
+    return wDict;
+  }
+  function wordInfo(w, it) {
+    var c = lemmaCands(w), d = wordDict(), words = it && Array.isArray(it.words) ? it.words : [];
+    for (var i = 0; i < c.length; i++) {
+      var hit = words.filter(function (x) { return String(x.w || x.word || '').toLowerCase() === c[i]; })[0];
+      if (hit && hit.ko) return { lemma: hit.w || hit.word, ko: hit.ko };
+      if (d[c[i]]) return d[c[i]];
+    }
+    var mine = wStudy()[String(w).toLowerCase()];
+    if (mine && mine.ko) return { lemma: w, ko: mine.ko, mine: true };
+    return null;
+  }
+  function sentWithWord(parent, sentence, word) {
+    var s = String(sentence || ''), i = s.toLowerCase().indexOf(String(word).toLowerCase());
+    if (i < 0) { parent.appendChild(document.createTextNode(s)); return parent; }
+    parent.appendChild(document.createTextNode(s.slice(0, i)));
+    parent.appendChild(el('b', '', s.slice(i, i + word.length)));
+    parent.appendChild(document.createTextNode(s.slice(i + word.length)));
+    return parent;
+  }
+  /* ----- 모르는 단어: 모든 날의 marks[날짜].unknown 을 모아요. 외웠는지·내가 적은 뜻은 store.wstudy ----- */
+  function wStudy() { if (!store.wstudy || typeof store.wstudy !== 'object') store.wstudy = {}; return store.wstudy; }
+  function unkAll() {
+    var out = {}, ms = store.marks || {};
+    Object.keys(ms).sort().forEach(function (d) {
+      ((ms[d] && ms[d].unknown) || []).forEach(function (u) {
+        var w = String(u.word || '').trim(); if (!w) return;
+        var k = w.toLowerCase(), prev = out[k];
+        var src = u.src || (/^book:/.test(u.articleId || '') ? u.articleId.slice(5) : (function () { var dd = parseYmd(d); return (dd.getMonth() + 1) + '/' + dd.getDate() + ' 아침 읽기'; })());
+        out[k] = { word: w, k: k, sentence: u.sentence || (prev && prev.sentence) || '', src: src, date: d, at: u.at || d };
+      });
+    });
+    var st = wStudy();
+    return Object.keys(out).map(function (k) { var x = out[k]; x.st = st[k] || {}; return x; })
+      .filter(function (x) { return !x.st.hide; })
+      .sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  }
+  function unkHas(w) { return unkAll().some(function (x) { return x.k === String(w).toLowerCase(); }); }
+  function unkSave(w, sentence, articleId, label) {
+    var d = ymd(new Date()), m = marksFor(d, true), k = String(w).toLowerCase();
+    if (!m.unknown.some(function (u) { return String(u.word).toLowerCase() === k; }))
+      m.unknown.push({ word: w, sentence: sentence, articleId: articleId, src: label, at: new Date().toISOString() });
+    var st = wStudy(); if (st[k] && st[k].hide) delete st[k].hide;
+    saveMark(d);
+  }
+  function bkShowWord(node, it) {
+    var w = node.textContent.replace(/[’']s$/, ''), info = wordInfo(w, it), sent = bkSentence(node);
+    $('wc-w').textContent = w;
+    $('wc-k').hidden = false; $('wc-k').textContent = info ? info.ko + (info.lemma && info.lemma.toLowerCase() !== w.toLowerCase() ? '  (' + info.lemma + ')' : '') : '뜻을 아직 몰라요';
+    $('wc-p').textContent = info && info.parts || ''; $('wc-p').hidden = !(info && info.parts);
+    $('wc-n').textContent = info ? (info.note || '') : (OWNER ? '저장해 두면 다음 날 아침 단어장에 뜻이 들어가요.' : '저장해 두고 모르는 단어 화면에서 뜻을 적어 둘 수 있어요.');
+    $('wc-n').hidden = !$('wc-n').textContent;
+    var ws = $('wc-s'); ws.textContent = ''; sentWithWord(ws, sent, w); ws.hidden = !sent;
+    var label = it.label || bkKey(it);
+    openCard(node, w, '모르는 단어로 저장', { sentence: true, saved: unkHas(w), save: function () {
+      unkSave(w, sent, 'book:' + bkKey(it), label);
+      bkMarkSaved(node.closest('.bk-pass'));
+    } });
+  }
+  function bkMarkSaved(box) {
+    if (!box) return;
+    var set = {}; unkAll().forEach(function (x) { set[x.k] = 1; });
+    box.querySelectorAll('.pw').forEach(function (n) { n.classList.toggle('saved', !!set[n.textContent.replace(/[’']s$/, '').toLowerCase()]); });
+  }
+  function bkReasonRow(r, key) {
+    var wrap = el('div', 'bk-reason'), cur = (bkMarks(r.date)[key] || {}).reason;
+    wrap.appendChild(el('p', 'bk-rq', '어디서 막혔어요? 하나만 골라 주세요'));
+    var row = el('div', 'chips');
+    BK_REASONS.forEach(function (t) {
+      var c = el('button', 'chip-btn', t); c.type = 'button'; c.setAttribute('aria-pressed', cur === t ? 'true' : 'false');
+      c.addEventListener('click', function () {
+        row.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); });
+        var m = marksFor(r.date, true); if (m.book[key]) { m.book[key].reason = t; saveMark(r.date); }
+      });
+      row.appendChild(c);
+    });
+    wrap.appendChild(row);
+    return wrap;
+  }
+  function bkRec(r, it, bonus, data) {
+    var key = bkKey(it), m = marksFor(r.date, true), prev = m.book[key] || {};
+    m.book[key] = { label: it.label || key, status: data.status, picked: data.picked === undefined ? null : data.picked,
+      reason: data.status === 'correct' || data.status === 'done' ? null : (prev.reason || null), bonus: !!bonus, at: new Date().toISOString() };
+    saveMark(r.date); bkAfter();
+  }
+  function bkTextOf(it) {
+    var t = bkText && bkText[bkKey(it)]; if (!t) return null;
+    if (t.same && bkText[t.same]) { var s = bkText[t.same]; t = Object.assign({}, s, { q: t.q, opts: t.opts, src: t.src || s.src }); }
+    return t;
+  }
+  function bkPicFor(it) {
+    var man = bkCur && bkCur.man, files = man && man.items && man.items[bkKey(it)];
+    return files && files.length ? { files: files, key: bkCur.k, zoom: man.zoom || [], shared: false } : null;
+  }
+  /* 글로 된 한 문항 */
+  function bkTextCard(r, e, t) {
+    var it = e.it, key = bkKey(it), saved = bkMarks(r.date)[key] || null;
+    var card = el('div', 'bk-solve');
+    var head = el('div', 'bk-head');
+    head.appendChild(el('b', '', it.label || key));
+    var meta = el('span', 'bk-meta');
+    if (e.bonus) meta.appendChild(el('span', 'bk-chip', '더 풀기'));
+    if (it.page) meta.appendChild(el('span', 'bk-chip', String(it.page).replace(/쪽$/, '') + '쪽'));
+    if (t.src) meta.appendChild(el('span', 'bk-chip', t.src.replace(/학년도 /, '년 ').replace(/^20/, '')));
+    head.appendChild(meta); card.appendChild(head);
+    if (it.tip) card.appendChild(el('p', 'bk-tip', it.tip));
+    if (Array.isArray(it.words) && it.words.length) {
+      var wd = el('div', 'bk-words'); wd.appendChild(el('span', 'bk-wl', '풀기 전에 볼 단어'));
+      it.words.forEach(function (w) {
+        var c = el('span', 'bk-w'), b = el('b', '', w.w || w.word || ''); b.setAttribute('lang', 'en');
+        c.appendChild(b); c.appendChild(document.createTextNode(' ' + (w.ko || ''))); wd.appendChild(c);
+      });
+      card.appendChild(wd);
+    }
+    if (t.lead) card.appendChild(el('p', 'bk-lead', t.lead));
+    card.appendChild(el('p', 'bk-stem', t.q || ''));
+    card.appendChild(el('p', 'bk-tap', '모르는 단어를 누르면 뜻과 문장이 나와요. 저장하면 문장째 모아 둬요.'));
+    var pass = bkPassage(t); card.appendChild(pass);
+    pass.addEventListener('click', function (ev) {
+      var n = ev.target.closest && ev.target.closest('.pw'); if (!n || !pass.contains(n)) return;
+      if (String(window.getSelection ? window.getSelection() : '').trim()) return;
+      if (wordBtn === n) hideWord(); else bkShowWord(n, it);
+    });
+    bkMarkSaved(pass);
+    var opts = el('div', 'opts bk-opts'), btns = [], fb = el('div', 'bk-fb');
+    var idk = el('button', 'idk', '모르겠어요'); idk.type = 'button';
+    function fill() {
+      var a = BK_NUM.indexOf(it.answer), o = a >= 0 && t.opts ? String(t.opts[a] || '') : '', parts = o.split(/\s*…+\s*/);
+      if (parts.length < 2) return;
+      pass.querySelectorAll('.bk-gap').forEach(function (g) { g.querySelector('.bk-gapw').textContent = parts[g.getAttribute('data-g') === 'A' ? 0 : 1]; g.classList.add('filled'); });
+    }
+    function reveal(pick, status) {
+      btns.forEach(function (b) {
+        var v = b.getAttribute('data-v'); b.disabled = true;
+        if (v === it.answer) b.classList.add('right');
+        if (status === 'wrong' && v === pick) b.classList.add('wrong');
+      });
+      idk.disabled = true; if (status === 'unknown') idk.classList.add('picked');
+      var ok = status === 'correct', f = el('p', 'fb ' + (ok ? 'ok' : 'no'));
+      f.appendChild(el('b', '', ok ? '맞았어요' : '정답은 ' + it.answer));
+      if (it.why) f.appendChild(document.createTextNode(it.why));
+      fb.textContent = ''; fb.appendChild(f);
+      if (!ok) fb.appendChild(bkReasonRow(r, key));
+      fill();
+    }
+    (t.opts || []).forEach(function (o, i) {
+      var v = BK_NUM[i], b = el('button', 'bk-opt'); b.type = 'button'; b.setAttribute('data-v', v);
+      b.appendChild(el('span', 'bk-on', v));
+      var tx = el('span', 'bk-ot', o); tx.setAttribute('lang', 'en'); b.appendChild(tx);
+      b.addEventListener('click', function () {
+        if (!it.answer) return;
+        var st = v === it.answer ? 'correct' : 'wrong'; reveal(v, st); bkRec(r, it, e.bonus, { picked: v, status: st });
+      });
+      opts.appendChild(b); btns.push(b);
+    });
+    idk.addEventListener('click', function () { reveal(null, 'unknown'); bkRec(r, it, e.bonus, { picked: null, status: 'unknown' }); });
+    card.appendChild(opts); card.appendChild(idk); card.appendChild(fb);
+    if (saved && saved.status) reveal(saved.picked, saved.status);
+    var pic = bkPicFor(it);
+    if (pic) {
+      var holder = el('div', 'bk-picbox'), tg = el('button', 'text-btn small', '사진으로 보기'); tg.type = 'button';
+      tg.addEventListener('click', function () {
+        if (!holder.firstChild) holder.appendChild(bkImages(pic.files, pic.key, pic.zoom));
+        holder.hidden = !holder.hidden; tg.textContent = holder.hidden ? '사진으로 보기' : '사진 접기';
+      });
+      holder.hidden = true;
+      var row = el('div', 'center-actions tight'); row.appendChild(tg);
+      card.appendChild(row); card.appendChild(holder);
+    }
+    return card;
+  }
+  /* 주제문 영작: 지문이 글로 있으면 접어 둔 채 같이 보여 줘요 */
+  function bkWriteScreen(r, W) {
+    var wrap = el('div', 'bk-wwrap');
+    var keys = [W.key, String(W.key || '').replace(/~.*$/, ''), String(W.key || '').replace(/^(\d+)-(\d+).*$/, '$1-$2')];
+    var t = null; for (var i = 0; i < keys.length && !t; i++) if (bkText && bkText[keys[i]]) t = bkTextOf({ key: keys[i] });
+    if (t) {
+      var det = el('details', 'fold bk-wpass');
+      var sm = el('summary'); sm.appendChild(el('span', '', (W.label || '') + ' 지문 다시 보기')); det.appendChild(sm);
+      var pass = bkPassage(t); det.appendChild(pass);
+      pass.addEventListener('click', function (ev) {
+        var n = ev.target.closest && ev.target.closest('.pw'); if (!n) return;
+        if (wordBtn === n) hideWord(); else bkShowWord(n, { key: keys[0], label: W.label, words: W.words });
+      });
+      wrap.appendChild(det);
+    }
+    wrap.appendChild(bkWriteCard(r, W));
+    return wrap;
+  }
+  function bkRenderQ() {
+    var r = bkCur && bkCur.r, box = $('bk-q'); if (!r || !box) return;
+    var seq = bkSeq(r), e = seq[BK.i]; box.textContent = '';
+    if (!e) { bkGo(seq.length); return; }
+    if (e.write) box.appendChild(bkWriteScreen(r, e.write));
+    else {
+      var t = e.it.kind === 'self' ? null : bkTextOf(e.it);
+      box.appendChild(t ? bkTextCard(r, e, t) : bookItem(r, e.it, e.bonus, bkPicFor(e.it)));
+    }
+    bkDots();
+  }
+  function bkStartBtn(label, fn, cls) { var b = el('button', 'btn ' + (cls || 'primary lg'), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  function bkWordsLink() {
+    var n = unkAll().filter(function (x) { return !x.st.known; }).length;
+    var a = el('a', 'text-btn', '모르는 단어' + (n ? ' ' + n + '개' : '')); a.href = '#words'; return a;
+  }
+  function bkRenderStart() {
+    var r = bkCur && bkCur.r, box = $('bk-start'); if (!box) return;
+    box.textContent = '';
+    if (!r) {
       $('bk-kicker').textContent = ''; $('bk-h').textContent = '오늘의 문제'; $('bk-sub').textContent = '';
-      box.appendChild(el('p', 'muted center', bookPaused()
+      box.appendChild(el('p', 'muted center bk-empty', bookPaused()
         ? '오늘의 문제는 잠시 쉬고 있어요. 다시 시작하면 아직 안 푼 문제부터 이어서 나와요.'
         : '추천 문제가 아직 없어요. 평일 아침 읽기와 함께 골라 둬요.'));
-      bkSummary(null); return;
+      var lk = el('div', 'quiet-row'); lk.appendChild(bkWordsLink()); box.appendChild(lk);
+      return;
     }
+    var B = r.book, s = bkState(r), seq = bkSeq(r);
     $('bk-kicker').textContent = dayLabel(parseYmd(r.date)) + (B.stage ? ' · ' + B.stage : '');
     $('bk-h').textContent = B.mode === 'review' ? '다시 풀기' : '오늘의 문제';
-    $('bk-sub').textContent = (B.book || '기출정식 고2 문제편') + ' · ' + B.items.length + '문항' + (bkPages(B.items) ? ' · ' + bkPages(B.items) : '');
-    var k = bkImgKey(r), turn = ++bkTurn;
-    box.appendChild(el('p', 'muted center bk-wait', '문제를 준비하는 중…'));
-    (k && window.crypto && crypto.subtle ? bkManifest() : Promise.resolve(null)).then(function (man) {
-      if (turn !== bkTurn) return;
-      box.textContent = '';
-      var last = '';
-      function picFor(it) {
-        var files = man && man.items && man.items[bkKey(it)];
-        if (!files || !files.length) return null;
-        var sig = files.join('|'), shared = sig === last; last = sig;
-        return { files: files, key: k, zoom: man.zoom || [], shared: shared };
+    $('bk-sub').textContent = s.items + '문제' + (s.write ? '와 주제문 영작' : '') + (bkPages(B.items) ? ' · ' + bkPages(B.items) : '') + ' · 약 ' + Math.max(5, s.n * 5) + '분';
+    var ring = el('div', 'bk-ring'); ring.style.setProperty('--p', String(Math.round(s.done / Math.max(1, s.n) * 100)));
+    ring.appendChild(el('span', '', s.done + '/' + s.n)); box.appendChild(ring);
+    if (B.note) box.appendChild(el('p', 'bk-note', B.note));
+    var first = 0; while (first < seq.length && bkEntryState(r, seq[first])) first++;
+    if (s.done >= s.n) {
+      box.appendChild(bkStartBtn('결과 보기', function () { bkGo(seq.length); }));
+      box.appendChild(bkStartBtn('처음부터 다시 보기', function () { bkGo(0); }, 'text-btn'));
+    } else box.appendChild(bkStartBtn(s.done ? '이어서 풀기' : '풀기 시작', function () { bkGo(Math.min(first, seq.length - 1)); }));
+    if (!bkCur.text) box.appendChild(el('p', 'muted center bk-wait', bkCur.loading ? '지문을 준비하는 중…' : '지문 글을 열지 못해서 사진으로 보여 줘요.'));
+    box.appendChild(el('p', 'muted center bk-how', '한 문제씩 화면이 넘어가요. 지문 속 모르는 단어를 누르면 문장째 저장돼요.'));
+    var lk2 = el('div', 'quiet-row'); lk2.appendChild(bkWordsLink()); box.appendChild(lk2);
+  }
+  function bkRenderDone() {
+    var r = bkCur && bkCur.r; if (!r) return;
+    var seq = bkSeq(r), s = bkState(r), rows = $('bk-rows'), acts = $('bk-acts');
+    rows.textContent = ''; acts.textContent = '';
+    var left = seq.filter(function (e) { return !bkEntryState(r, e); }).length;
+    var allSelf = r.book.items.every(function (it) { return it.kind === 'self' || !it.answer; });
+    $('bk-done-h').textContent = left ? '아직 ' + left + '개 남았어요' : '다 풀었어요';
+    var right = seq.filter(function (e) { return !e.write && bkEntryState(r, e) === 'correct'; }).length;
+    var tried = seq.filter(function (e) { return !e.write && e.it.answer && e.it.kind !== 'self'; }).length;
+    $('bk-result').textContent = allSelf && !tried ? '오늘 몫을 확인했어요' : tried + '문제 중 ' + right + '문제 맞았어요' + (s.write ? (s.writeDone ? ' · 영작도 썼어요' : ' · 영작이 남았어요') : '');
+    var MARK = { correct: ['✓', 'ok'], wrong: ['✕', 'no'], unknown: ['?', 'no'], done: ['✓', 'ok'], hard: ['!', 'no'] };
+    seq.forEach(function (e, i) {
+      var st = bkEntryState(r, e), b = el('button', 'bk-row'); b.type = 'button';
+      if (e.write) {
+        b.appendChild(el('span', 'bk-mk ' + (st ? 'ok' : 'wait'), st ? '✓' : '✎'));
+        b.appendChild(el('span', 'bk-rl', '주제문 영작'));
+        b.appendChild(el('span', 'bk-rr', st ? '썼어요' : '아직'));
+      } else {
+        var mk = MARK[st] || ['–', 'wait'], m = bkMarks(r.date)[bkKey(e.it)] || {};
+        b.appendChild(el('span', 'bk-mk ' + mk[1], mk[0]));
+        b.appendChild(el('span', 'bk-rl', (e.it.label || bkKey(e.it)) + (e.bonus ? ' · 더 풀기' : '')));
+        b.appendChild(el('span', 'bk-rr', st === 'hard' ? '어려웠어요' : (m.reason || (st ? '' : '안 풀었어요'))));
       }
-      $('bk-howto').textContent = man ? '문제를 보고 답을 누르면 바로 정답과 한 줄 해설이 나와요. 사진을 누르면 크게 보여요.'
-        : '책으로 풀고, 고른 번호만 눌러요. 바로 정답과 한 줄 해설이 나와요.';
-      if (B.note) box.appendChild(el('p', 'bk-note', B.note));
-      B.items.forEach(function (it) { box.appendChild(bookItem(r, it, false, picFor(it))); });
-      if (bkWrite(r)) box.appendChild(bkWriteCard(r, bkWrite(r)));
-      // 더 풀기: 누를 때마다 다음 묶음이 하나씩 나와요(bonus 다음에 more). 푼 만큼 진도가 앞당겨져요.
-      var extra = [];
-      if (Array.isArray(B.bonus) && B.bonus.length) extra.push({ stage: B.stage, items: B.bonus });
-      (Array.isArray(B.more) ? B.more : []).forEach(function (g) { if (g && Array.isArray(g.items) && g.items.length) extra.push(g); });
-      if (extra.length) {
-        var bm = bkMarks(r.date), shown = 0;
-        extra.forEach(function (g, i) { if (g.items.some(function (it) { return bm[bkKey(it)]; })) shown = i + 1; });
-        try { shown = Math.max(shown, Number(sessionStorage.getItem('mb-bk-more:' + r.date)) || 0); } catch (e) {}
-        var holder = el('div', 'bk-extra'); box.appendChild(holder);
-        var addGroup = function (g, i) {
-          var bx = el('div', 'bk-bonus');
-          bx.appendChild(el('h2', 'sec-h', '더 풀기 ' + (i + 1) + (g.stage ? ' · ' + g.stage : '')));
-          last = '';
-          g.items.forEach(function (it) { bx.appendChild(bookItem(r, it, true, picFor(it))); });
-          holder.appendChild(bx);
-          return bx;
-        };
-        for (var gi = 0; gi < Math.min(shown, extra.length); gi++) addGroup(extra[gi], gi);
-        var moreBtn = el('button', 'btn outline', ''); moreBtn.type = 'button';
-        var setLabel = function () {
-          if (shown >= extra.length) { moreBtn.remove(); $('bk-more').appendChild(el('p', 'muted center', '오늘 준비된 문제를 다 열었어요. 내일 아침에 이어서 나와요.')); return; }
-          moreBtn.textContent = shown ? '더 풀기 (다음 묶음 ' + extra[shown].items.length + '문항)' : '더 풀기 (선택 · ' + extra[0].items.length + '문항)';
-        };
-        moreBtn.addEventListener('click', function () {
-          var bx = addGroup(extra[shown], shown); shown += 1;
-          try { sessionStorage.setItem('mb-bk-more:' + r.date, String(shown)); } catch (e) {}
-          setLabel();
-          bx.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-        });
-        $('bk-more').appendChild(moreBtn); setLabel();
-      }
-      bkSummary(r);
+      b.addEventListener('click', function () { bkGo(i); });
+      rows.appendChild(b);
     });
+    var wi = -1; seq.forEach(function (e, i) { if (e.write && !bkEntryState(r, e)) wi = i; });
+    if (wi >= 0) acts.appendChild(bkStartBtn('주제문 영작하기', function () { bkGo(wi); }));
+    var extra = bkExtras(r.book), shown = bkShown(r, extra);
+    if (shown < extra.length) acts.appendChild(bkStartBtn('한 묶음 더 풀기 (' + extra[shown].items.length + '문제)', function () {
+      var at = bkSeq(r).length;
+      try { localStorage.setItem('mb-bk-more:' + r.date, String(shown + 1)); } catch (e) {}
+      bkGo(at);
+    }, wi >= 0 ? 'outline' : 'primary lg'));
+    else if (extra.length) acts.appendChild(el('p', 'muted center', '오늘 준비된 문제를 다 열었어요. 내일 아침에 이어서 나와요.'));
+    if (!allSelf && right < tried) acts.appendChild(el('p', 'muted center', '틀린 문제는 일요일에 다시 나와요.'));
+    var lk = el('div', 'quiet-row');
+    lk.appendChild(bkStartBtn('문제 다시 보기', function () { bkGo(0); }, 'text-btn'));
+    lk.appendChild(bkWordsLink());
+    acts.appendChild(lk);
+  }
+  function renderBook() {
+    var r = bookReading();
+    if (!r || !r.book) { bkCur = { r: null }; bkStage('start'); bkRenderStart(); return; }
+    if (BK.date !== r.date) { BK = { stage: bkState(r).done >= bkState(r).n ? 'done' : 'start', i: 0, date: r.date }; }
+    var k = bkImgKey(r), turn = ++bkTurn;
+    bkCur = { r: r, k: k, man: bkMan, text: bkText && bkTextK === k ? bkText : null, loading: true };
+    var draw = function () {
+      bkStage(BK.stage);
+      if (BK.stage === 'solve') bkRenderQ(); else if (BK.stage === 'done') bkRenderDone(); else bkRenderStart();
+    };
+    if (bkCur.text && bkCur.man) { bkCur.loading = false; draw(); return; }
+    draw();
+    (k && window.crypto && crypto.subtle ? bkManifest() : Promise.resolve(null)).then(function (man) {
+      return bkTextLoad(man, k).then(function (t) { return [man, t]; });
+    }).then(function (x) {
+      if (turn !== bkTurn) return;
+      bkCur.man = x[0]; bkCur.text = x[1]; bkCur.loading = false;
+      if (BK.stage === 'solve') bkRenderQ(); else if (BK.stage === 'start') bkRenderStart();
+    });
+  }
+  if ($('bk-next')) {
+    $('bk-next').addEventListener('click', function () { bkGo(BK.i + 1); });
+    $('bk-prev').addEventListener('click', function () { if (BK.i > 0) bkGo(BK.i - 1); });
+    $('bk-home').addEventListener('click', function () { bkStage('start'); bkRenderStart(); window.scrollTo(0, 0); });
+  }
+
+  /* ---------- 모르는 단어: 목록과 카드로 외우기 ---------- */
+  var uw = { mode: 'list', f: 'learn', q: null, i: 0, open: false };
+  try { uw.mode = localStorage.getItem('mb-uw-mode') === 'card' ? 'card' : 'list'; } catch (e) {}
+  function uwSet(k, patch) {
+    var st = wStudy(), x = st[k] || (st[k] = {});
+    Object.keys(patch).forEach(function (p) { if (patch[p] === null) delete x[p]; else x[p] = patch[p]; });
+    if (!Object.keys(x).length) delete st[k];
+    saveStore();
+  }
+  function uwMeaning(x) { return wordInfo(x.word, null) || (x.st.ko ? { lemma: x.word, ko: x.st.ko, mine: true } : null); }
+  function uwKoEditor(x, after) {
+    var f = el('form', 'uw-ko-form'), inp = el('input', 'field'); inp.type = 'text'; inp.placeholder = '찾은 뜻을 적어 둬요'; inp.value = x.st.ko || '';
+    inp.setAttribute('aria-label', x.word + ' 뜻 적기');
+    var b = el('button', 'btn outline small', '저장'); b.type = 'submit';
+    f.appendChild(inp); f.appendChild(b);
+    f.addEventListener('submit', function (ev) { ev.preventDefault(); uwSet(x.k, { ko: inp.value.trim() || null }); x.st = wStudy()[x.k] || {}; after(); });
+    return f;
+  }
+  function renderWords() {
+    var all = unkAll(), learn = all.filter(function (x) { return !x.st.known; });
+    $('uw-sub').textContent = all.length ? '저장한 단어 ' + all.length + '개 · 외우는 중 ' + learn.length + '개' : '';
+    $('uw-m-list').setAttribute('aria-pressed', uw.mode === 'list' ? 'true' : 'false');
+    $('uw-m-card').setAttribute('aria-pressed', uw.mode === 'card' ? 'true' : 'false');
+    $('uw-list-box').hidden = uw.mode !== 'list'; $('uw-card-box').hidden = uw.mode !== 'card';
+    if (uw.mode === 'list') uwList(all); else uwCard(learn);
+  }
+  function uwList(all) {
+    var ul = $('uw-list'); ul.textContent = '';
+    document.querySelectorAll('#uw-filter [data-f]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-f') === uw.f ? 'true' : 'false'); });
+    var list = all.filter(function (x) { return uw.f === 'all' || (uw.f === 'known' ? x.st.known : !x.st.known); });
+    if (!list.length) {
+      ul.appendChild(el('li', 'muted center uw-empty', all.length ? (uw.f === 'known' ? '아직 외운 단어가 없어요.' : '다 외웠어요!')
+        : '아직 저장한 단어가 없어요. 오늘의 문제나 아침 읽기에서 모르는 단어를 누르고 저장해 보세요.'));
+      return;
+    }
+    list.forEach(function (x) {
+      var li = el('li', 'uw-item' + (x.st.known ? ' known' : '')), top = el('div', 'uw-top');
+      var w = el('b', 'uw-w', x.word); w.setAttribute('lang', 'en'); top.appendChild(w);
+      var info = uwMeaning(x);
+      top.appendChild(el('span', 'uw-ko' + (info ? '' : ' none'), info ? info.ko + (info.lemma && info.lemma.toLowerCase() !== x.k ? ' (' + info.lemma + ')' : '') : '뜻 아직 없음'));
+      top.appendChild(el('span', 'bk-chip', x.src));
+      li.appendChild(top);
+      if (x.sentence) { var s = el('p', 'uw-s'); s.setAttribute('lang', 'en'); sentWithWord(s, x.sentence, x.word); li.appendChild(s); }
+      var row = el('div', 'uw-acts');
+      var kb = el('button', 'text-btn small', x.st.known ? '다시 외우기' : '외웠어요'); kb.type = 'button';
+      kb.addEventListener('click', function () { uwSet(x.k, { known: x.st.known ? null : 1 }); renderWords(); });
+      var eb = el('button', 'text-btn small', info && !info.mine ? '' : (x.st.ko ? '뜻 고치기' : '뜻 적기')); eb.type = 'button';
+      eb.addEventListener('click', function () { if (li.querySelector('form')) return; li.appendChild(uwKoEditor(x, renderWords)); li.querySelector('input').focus(); });
+      var hb = el('button', 'text-btn small', '빼기'); hb.type = 'button';
+      hb.addEventListener('click', function () { uwSet(x.k, { hide: 1 }); toast(x.word + ' 을(를) 목록에서 뺐어요'); renderWords(); });
+      row.appendChild(kb); if (eb.textContent) row.appendChild(eb); row.appendChild(hb);
+      li.appendChild(row);
+      ul.appendChild(li);
+    });
+  }
+  function uwCard(learn) {
+    var box = $('uw-card-box'); box.textContent = '';
+    if (!learn.length) {
+      box.appendChild(el('p', 'muted center uw-empty', unkAll().length ? '외울 단어를 다 외웠어요!' : '아직 저장한 단어가 없어요.'));
+      return;
+    }
+    if (!uw.q) {
+      uw.q = learn.slice().sort(function (a, b) { return ((a.st.seen || 0) - (b.st.seen || 0)) || (a.at < b.at ? 1 : -1); }).map(function (x) { return x.k; });
+      uw.i = 0; uw.open = false;
+    }
+    if (uw.i >= uw.q.length) {
+      box.appendChild(el('p', 'center uw-fin', '한 바퀴 다 봤어요'));
+      var again = bkStartBtn('다시 하기', function () { uw.q = null; renderWords(); }); var row0 = el('div', 'center-actions'); row0.appendChild(again); box.appendChild(row0);
+      return;
+    }
+    var x = learn.filter(function (y) { return y.k === uw.q[uw.i]; })[0];
+    if (!x) { uw.i++; uwCard(learn); return; }
+    var head = el('div', 'uw-chead');
+    head.appendChild(el('span', 'muted', (uw.i + 1) + ' / ' + uw.q.length));
+    var bar = el('div', 'uw-bar'), fillb = el('i'); fillb.style.width = Math.round(uw.i / uw.q.length * 100) + '%'; bar.appendChild(fillb);
+    box.appendChild(head); box.appendChild(bar);
+    var card = el('button', 'uw-card' + (uw.open ? ' open' : '')); card.type = 'button';
+    card.setAttribute('aria-expanded', uw.open ? 'true' : 'false');
+    card.appendChild(el('span', 'bk-chip', x.src + '에서'));
+    var s = el('span', 'uw-cs'); s.setAttribute('lang', 'en'); sentWithWord(s, x.sentence || x.word, x.word); card.appendChild(s);
+    var back = el('span', 'uw-back'), info = uwMeaning(x);
+    var bw = el('b', 'uw-bw', info && info.lemma ? info.lemma : x.word); bw.setAttribute('lang', 'en'); back.appendChild(bw);
+    back.appendChild(el('span', 'uw-bk', info ? info.ko : '뜻이 아직 없어요'));
+    if (info && info.parts) back.appendChild(el('span', 'uw-bp', info.parts));
+    card.appendChild(back);
+    card.appendChild(el('span', 'uw-hint', uw.open ? '' : '문장을 보고 뜻을 떠올린 뒤 눌러 보세요'));
+    card.addEventListener('click', function () { uw.open = !uw.open; renderWords(); });
+    box.appendChild(card);
+    if (uw.open && !info) box.appendChild(uwKoEditor(x, renderWords));
+    var row = el('div', 'uw-judge');
+    var no = el('button', 'btn outline lg uw-no', '아직 몰라요'); no.type = 'button';
+    var yes = el('button', 'btn primary lg', '알아요'); yes.type = 'button';
+    no.addEventListener('click', function () {
+      uwSet(x.k, { seen: (x.st.seen || 0) + 1, miss: (x.st.miss || 0) + 1, at: new Date().toISOString() });
+      if (uw.q.indexOf(x.k, uw.i + 1) === -1) uw.q.push(x.k);
+      uw.i++; uw.open = false; renderWords();
+    });
+    yes.addEventListener('click', function () {
+      uwSet(x.k, { seen: (x.st.seen || 0) + 1, known: 1, at: new Date().toISOString() });
+      uw.i++; uw.open = false; renderWords();
+    });
+    row.appendChild(no); row.appendChild(yes); box.appendChild(row);
+  }
+  if ($('uw-m-list')) {
+    ['list', 'card'].forEach(function (m) {
+      $('uw-m-' + m).addEventListener('click', function () { uw.mode = m; uw.open = false; try { localStorage.setItem('mb-uw-mode', m); } catch (e) {} renderWords(); });
+    });
+    document.querySelectorAll('#uw-filter [data-f]').forEach(function (b) { b.addEventListener('click', function () { uw.f = b.getAttribute('data-f'); renderWords(); }); });
+    viewHooks.words = function () { uw.q = null; renderWords(); };
   }
 
   /* 문제 사진: 저장소 book/ 폴더의 사진은 잠겨 있어요(AES-GCM). 열쇠는 아침 읽기 파일의 book.imgKey 로 오고,
@@ -4070,7 +4578,7 @@
         if (!valid) { viewName = (name === 'event-edit' || name === 'event-new') ? 'calendar' : 'home'; navName = viewName; }
       }
       if (!viewAllowed(viewName)) { viewName = 'home'; navName = 'home'; dynTitle = null; }
-      if (['drill', 'roots', 'test', 'book'].indexOf(viewName) !== -1) navName = 'reading';
+      if (['drill', 'roots', 'test', 'book', 'words'].indexOf(viewName) !== -1) navName = 'reading';
       if (viewName !== 'read' && typeof hideWord === 'function') hideWord();
       closeMenus(); showBar();
       document.body.setAttribute('data-view', viewName);

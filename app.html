@@ -120,6 +120,7 @@
     <div class="hero-block" id="rd-latest"></div>
     <nav class="quiet-row wrap" aria-label="연습">
       <a class="text-btn" href="#book">오늘의 문제</a>
+      <a class="text-btn" href="#words">모르는 단어</a>
       <a class="text-btn" href="#drill">반복 테스트</a>
       <a class="text-btn" href="#roots">단어 조각</a>
       <a class="text-btn" href="#test" id="rd-test-link" hidden>주간 점검</a>
@@ -241,15 +242,56 @@
 
   <!-- ======================= 오늘의 문제 (문제집) ======================= -->
   <section class="view narrow" data-view="book" data-title="오늘의 문제" aria-labelledby="bk-h" hidden>
-    <div class="page-head">
-      <p class="kicker" id="bk-kicker"></p>
-      <h1 id="bk-h">오늘의 문제</h1>
-      <p class="muted" id="bk-sub"></p>
+    <div id="bk-stage-start">
+      <div class="page-head">
+        <p class="kicker" id="bk-kicker"></p>
+        <h1 id="bk-h">오늘의 문제</h1>
+        <p class="muted" id="bk-sub"></p>
+      </div>
+      <div class="bk-start" id="bk-start"></div>
     </div>
-    <p class="bk-howto muted center" id="bk-howto">문제를 보고 답을 누르면 바로 정답과 한 줄 해설이 나와요.</p>
-    <div class="bk-list" id="bk-list"></div>
-    <p class="bk-sum" id="bk-sum" aria-live="polite"></p>
-    <div class="center-actions tight" id="bk-more"></div>
+    <div id="bk-stage-solve" hidden>
+      <div class="bk-top">
+        <button class="text-btn small" type="button" id="bk-home">처음으로</button>
+        <span class="bk-pos" id="bk-pos" aria-live="polite"></span>
+      </div>
+      <div class="dots bk-dots" id="bk-dots" role="img"></div>
+      <div id="bk-q"></div>
+      <div class="bk-nav">
+        <button class="text-btn" type="button" id="bk-prev">이전</button>
+        <button class="btn primary lg" type="button" id="bk-next">다음</button>
+      </div>
+    </div>
+    <div id="bk-stage-done" hidden>
+      <div class="done-head">
+        <div class="done-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h2 id="bk-done-h">다 풀었어요</h2>
+        <p class="muted" id="bk-result"></p>
+      </div>
+      <div class="bk-rows" id="bk-rows"></div>
+      <div class="bk-acts" id="bk-acts"></div>
+    </div>
+  </section>
+
+  <!-- ======================= 모르는 단어 ======================= -->
+  <section class="view narrow" data-view="words" data-title="모르는 단어" aria-labelledby="uw-h" hidden>
+    <div class="page-head">
+      <h1 id="uw-h">모르는 단어</h1>
+      <p class="muted" id="uw-sub"></p>
+    </div>
+    <div class="seg" role="group" aria-label="보기 방식">
+      <button type="button" id="uw-m-list" aria-pressed="true">목록</button>
+      <button type="button" id="uw-m-card" aria-pressed="false">카드로 외우기</button>
+    </div>
+    <div id="uw-list-box">
+      <div class="chips uw-filter" id="uw-filter" role="group" aria-label="고르기">
+        <button class="chip-btn" type="button" data-f="learn" aria-pressed="true">외우는 중</button>
+        <button class="chip-btn" type="button" data-f="known" aria-pressed="false">외웠어요</button>
+        <button class="chip-btn" type="button" data-f="all" aria-pressed="false">전체</button>
+      </div>
+      <ul class="uw-list" id="uw-list"></ul>
+    </div>
+    <div id="uw-card-box" hidden></div>
   </section>
 
   <!-- ======================= 캘린더 ======================= -->
@@ -603,6 +645,7 @@
   <span class="wc-k" id="wc-k"></span>
   <span class="wc-p" id="wc-p"></span>
   <span class="wc-n" id="wc-n"></span>
+  <span class="wc-s" id="wc-s" lang="en" hidden></span>
   <button class="btn outline small" type="button" id="wc-save">모르는 단어로 저장</button>
   <button class="text-btn" type="button" id="wc-close">닫기</button>
 </div>
