@@ -35,8 +35,10 @@ const MARKS = 'MY BASE 읽기 기록';
 const INBOX = '받은 파일';
 const INBOX_MAX_BYTES = 20 * 1024 * 1024;   // 받는 파일 하나의 최대 크기
 const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 파일 수 (장난 막기)
+const INBOX_PER_DAY = 60;                   // 하루에 받을 수 있는 파일 수
+const INBOX_DAY_BYTES = 300 * 1024 * 1024;  // 하루에 받을 수 있는 크기 합 (드라이브가 차서 기록 저장이 멈추지 않게)
 const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
-const CODE_VERSION = 5;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+const CODE_VERSION = 6;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
 
 // 처음 한 번 ▶ 실행: 폴더를 만들고 드라이브 권한을 받아요.
 function setup() {
@@ -124,9 +126,6 @@ function route_(p) {
         writeText_(folder_('기록'), 'shared.json', text);
         return { ok: true };
       });
-    case 'widgetKey':
-      if (who.role !== 'owner') return { ok: false, error: '주인만 쓸 수 있어요' };
-      return { ok: true, key: KEY };
     case 'widgetToken':
       // 폰 위젯 앱용 열쇠: 계정마다 따로, 오래 가요(400일). 사이트에서 로그아웃해도 위젯은 그대로예요
       return withLock_(function () { return widgetToken_(who); });
@@ -591,10 +590,20 @@ function upload_(p, who) {
 }
 
 // '파일 보내기' 링크의 받기 표. 처음 부를 때 만들어 두고, inboxReset 으로 바꿀 수 있어요.
-// 받은 파일을 공개 자료실에 보여 줄지 (처음에는 켜져 있어요)
+// 받은 파일을 공개 자료실에 보여 줄지. 처음에는 꺼져 있어요(주인이 보고 켜요).
+// 예전 코드는 처음에 켜져 있었어서, 한 번도 바꾼 적이 없으면 이미 받은 파일도 나만 보기로 돌려요.
 function inboxPublic_() {
-  const v = PropertiesService.getScriptProperties().getProperty('inboxPublic');
-  return v === null ? true : v === 'true';
+  const props = PropertiesService.getScriptProperties();
+  const v = props.getProperty('inboxPublic');
+  if (v === null) {
+    props.setProperty('inboxPublic', 'false');
+    try {
+      const it = folder_(INBOX).getFiles();
+      while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && isPublic_(f)) share_(f, false); }
+    } catch (e) {}
+    return false;
+  }
+  return v === 'true';
 }
 
 function inboxTokenOk_(t) {
@@ -628,6 +637,12 @@ function inbox_(p) {
   const bytes = Utilities.base64Decode(String(p.data || ''));
   if (!bytes.length) return { ok: false, error: '빈 파일이에요' };
   if (bytes.length > INBOX_MAX_BYTES) return { ok: false, error: '파일이 너무 커요 (20MB까지)' };
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  let day = {};
+  try { day = JSON.parse(props.getProperty('inboxDay') || '{}') || {}; } catch (e) { day = {}; }
+  if (day.d !== today) day = { d: today, n: 0, b: 0 };
+  if (day.n >= INBOX_PER_DAY || day.b + bytes.length > INBOX_DAY_BYTES) return { ok: false, error: '오늘은 더 받을 수 없어요. 내일 다시 보내 주세요.' };
   const from = clean_(p.from, 30) || '이름 없음';
   const note = String(p.note || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 300);
   const name = clean_(p.name, 120) || '이름 없는 파일';
@@ -636,6 +651,8 @@ function inbox_(p) {
   f.setDescription(JSON.stringify({ from: from, note: note, at: Date.now() }));
   if (inboxPublic_()) share_(f, true);
   cache.put('inboxCount', String(count + 1), 3600);
+  day.n += 1; day.b += bytes.length;
+  props.setProperty('inboxDay', JSON.stringify(day));
   return { ok: true, public: inboxPublic_() };
 }
 

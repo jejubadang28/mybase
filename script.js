@@ -321,6 +321,20 @@
     if (it.kind === 'inbox') { f.inbox = true; f.from = it.from || ''; f.note = it.note || ''; }
     return f;
   }
+  /* 드라이브에 올린 발표(친구가 올린 것 포함)는 사이트와 떨어진 칸(sandbox, allow-same-origin 없음)에서 열어요.
+     같은 주소에서 열면 발표 속 코드가 이 기기의 로그인 정보(mybase-session)를 읽을 수 있어서예요.
+     칸 안에서는 localStorage 를 못 쓰니, 발표가 멈추지 않게 그 자리에 메모리 저장소를 넣어 줘요. */
+  var DECK_SHIM = '<script>(function(){function M(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}["localStorage","sessionStorage"].forEach(function(n){try{window[n].length}catch(e){try{Object.defineProperty(window,n,{value:M(),configurable:true})}catch(x){}}})})();<\/script>';
+  function deckShell(title, text) {
+    var t = String(text || ''), m = t.match(/<head\b[^>]*>/i) || t.match(/<html\b[^>]*>/i) || t.match(/<!doctype[^>]*>/i);
+    t = m ? t.replace(m[0], m[0] + DECK_SHIM) : DECK_SHIM + t;
+    var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<meta name="referrer" content="no-referrer"><title>' + esc(title || '발표') + '</title>'
+      + '<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{display:block;width:100vw;height:100vh;height:100dvh;border:0}</style></head><body>'
+      + '<iframe sandbox="allow-scripts allow-popups allow-forms allow-modals allow-downloads" allow="fullscreen; autoplay" allowfullscreen title="' + esc(title || '발표') + '" srcdoc="' + esc(t) + '"></iframe>'
+      + '<script>var f=document.querySelector("iframe");f.addEventListener("load",function(){try{f.contentWindow.focus()}catch(e){}});<\/script></body></html>';
+  }
   function openDriveDeck(d) {
     var w = null;
     try { w = window.open('', '_blank'); } catch (e) {}
@@ -331,8 +345,9 @@
       } catch (e) {}
     }
     drive(page === 'share' ? 'getPublic' : 'get', { id: d.driveId }).then(function (j) {
-      if (w && !w.closed) { w.document.open(); w.document.write(j.text); w.document.close(); }
-      else location.href = URL.createObjectURL(new Blob([j.text], { type: 'text/html' }));
+      var html = deckShell(d.title, j.text);
+      if (w && !w.closed) { w.document.open(); w.document.write(html); w.document.close(); }
+      else location.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     }).catch(function (e) {
       if (w) { try { w.close(); } catch (x) {} }
       toast('발표를 열지 못했어요: ' + e.message);
@@ -359,8 +374,11 @@
     drive('fetch', { id: f.driveId }).then(function (j) {
       var bin = atob(j.data || ''), arr = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([arr], { type: j.mime || 'application/octet-stream' }));
-      var viewable = /^(image\/|text\/|application\/pdf|audio\/|video\/)/.test(j.mime || '');
+      /* 웹페이지·SVG·XML 은 이 사이트 주소에서 열리면 그 안의 코드가 로그인 정보를 읽을 수 있어서, 보지 않고 내려받기만 해요 */
+      var mime = String(j.mime || '').toLowerCase();
+      var risky = /html|svg|xml|javascript|ecmascript/.test(mime) || /\.(x?html?|svg|xml|js|mjs)$/i.test(j.name || f.full || f.name || '');
+      var url = URL.createObjectURL(new Blob([arr], { type: risky ? 'application/octet-stream' : (mime || 'application/octet-stream') }));
+      var viewable = !risky && /^(image\/|text\/plain|application\/pdf|audio\/|video\/)/.test(mime);
       if (viewable && w && !w.closed) { w.location.href = url; return; }
       if (w) { try { w.close(); } catch (x) {} }
       var a = document.createElement('a'); a.href = url; a.download = j.name || f.full || f.name; document.body.appendChild(a); a.click(); a.remove();
