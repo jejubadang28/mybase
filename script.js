@@ -816,7 +816,7 @@
       ibSwitch.checked = on; ibSwitch.disabled = false;
       var st = document.getElementById('ib-state');
       st.className = 'sh-state ' + (on ? 'public' : 'private');
-      st.textContent = on ? '받은 파일이 공개 자료실에 올라가서 로그인 없이 누구나 볼 수 있어요.' : '받은 파일은 나만 볼 수 있어요.';
+      st.textContent = on ? "보내는 사람이 '공개'를 고른 파일은 공개 자료실에 올라가서 로그인 없이 누구나 볼 수 있어요. '주인에게만'으로 보낸 파일은 나만 봐요." : '받은 파일은 모두 나만 볼 수 있어요.';
     }
     if (ibOpen && ibModal && driveOn) {
       ibOpen.hidden = false;
@@ -824,7 +824,7 @@
         var want = ibSwitch.checked; ibSwitch.disabled = true;
         drive('inboxSetPublic', { public: want }).then(function (j) {
           ibSync(j.public !== false); loadDriveList();
-          toast(want ? '받은 파일을 공개로 바꿨어요' : '받은 파일을 나만 보기로 바꿨어요');
+          toast(want ? '공개로 보낸 파일을 다시 공개했어요' : '받은 파일을 모두 나만 보기로 바꿨어요');
         }).catch(function (e) { ibSync(!want); toast('바꾸지 못했어요: ' + e.message, 4000); });
       });
       ibOpen.addEventListener('click', function () {

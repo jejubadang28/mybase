@@ -38,7 +38,7 @@ const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 �
 const INBOX_PER_DAY = 60;                   // 하루에 받을 수 있는 파일 수
 const INBOX_DAY_BYTES = 300 * 1024 * 1024;  // 하루에 받을 수 있는 크기 합 (드라이브가 차서 기록 저장이 멈추지 않게)
 const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
-const CODE_VERSION = 6;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+const CODE_VERSION = 7;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
 
 // 처음 한 번 ▶ 실행: 폴더를 만들고 드라이브 권한을 받아요.
 function setup() {
@@ -195,8 +195,9 @@ function route_(p) {
       return withLock_(function () {
         const on = !!p.public;
         PropertiesService.getScriptProperties().setProperty('inboxPublic', on ? 'true' : 'false');
+        // 끄면 받은 파일을 모두 나만 보기로, 켜면 '공개'로 보냈던 파일만 다시 공개로
         const it = folder_(INBOX).getFiles();
-        while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) share_(f, on); }
+        while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) share_(f, on && inboxWantsPublic_(f)); }
         return { ok: true, public: on };
       });
     case 'keep': {
@@ -590,20 +591,15 @@ function upload_(p, who) {
 }
 
 // '파일 보내기' 링크의 받기 표. 처음 부를 때 만들어 두고, inboxReset 으로 바꿀 수 있어요.
-// 받은 파일을 공개 자료실에 보여 줄지. 처음에는 꺼져 있어요(주인이 보고 켜요).
-// 예전 코드는 처음에 켜져 있었어서, 한 번도 바꾼 적이 없으면 이미 받은 파일도 나만 보기로 돌려요.
+// 보내는 사람이 '공개'를 고를 수 있게 할지(주인 스위치). 처음에는 켜져 있어요.
+// 켜져 있으면 '공개'로 보낸 파일만 공개 자료실에 올라가고, '주인에게만'으로 보낸 파일은 나만 봐요.
 function inboxPublic_() {
-  const props = PropertiesService.getScriptProperties();
-  const v = props.getProperty('inboxPublic');
-  if (v === null) {
-    props.setProperty('inboxPublic', 'false');
-    try {
-      const it = folder_(INBOX).getFiles();
-      while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && isPublic_(f)) share_(f, false); }
-    } catch (e) {}
-    return false;
-  }
-  return v === 'true';
+  const v = PropertiesService.getScriptProperties().getProperty('inboxPublic');
+  return v === null ? true : v === 'true';
+}
+// 보낸 사람이 공개를 골랐는지(설명에 pub). 예전 파일(pub 없음)은 공개로 보냈던 것으로 봐요
+function inboxWantsPublic_(f) {
+  try { const d = JSON.parse(f.getDescription() || '{}'); return d.pub !== false; } catch (e) { return true; }
 }
 
 function inboxTokenOk_(t) {
@@ -648,12 +644,13 @@ function inbox_(p) {
   const name = clean_(p.name, 120) || '이름 없는 파일';
   const blob = Utilities.newBlob(bytes, String(p.mime || 'application/octet-stream').slice(0, 100), name);
   const f = folder_(INBOX).createFile(blob);
-  f.setDescription(JSON.stringify({ from: from, note: note, at: Date.now() }));
-  if (inboxPublic_()) share_(f, true);
+  const pub = inboxPublic_() && p.public !== false;   // 보내는 사람이 고른 것(예전 보내기 화면은 public 이 없어서 공개)
+  f.setDescription(JSON.stringify({ from: from, note: note, at: Date.now(), pub: p.public !== false }));
+  if (pub) share_(f, true);
   cache.put('inboxCount', String(count + 1), 3600);
   day.n += 1; day.b += bytes.length;
   props.setProperty('inboxDay', JSON.stringify(day));
-  return { ok: true, public: inboxPublic_() };
+  return { ok: true, public: pub };
 }
 
 // ===== 학교 시간표 (나이스 교육정보 개방 포털) =====

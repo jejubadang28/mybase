@@ -44,6 +44,14 @@
       </label>
       <input class="sr-only" type="file" id="sd-files" multiple>
       <ul class="up-list" id="sd-list"></ul>
+      <div class="fgroup" id="sd-vis-box" hidden>
+        <span class="lbl" id="sd-vis-lbl">누가 볼 수 있나요</span>
+        <div class="seg" role="group" aria-labelledby="sd-vis-lbl">
+          <button type="button" id="sd-vis-pub" aria-pressed="true">공개 (누구나)</button>
+          <button type="button" id="sd-vis-own" aria-pressed="false">주인에게만</button>
+        </div>
+        <p class="muted sd-vis-note" id="sd-vis-note"></p>
+      </div>
       <p class="ferr" id="sd-err" role="alert" hidden></p>
       <div class="center-actions"><button class="btn primary lg" type="submit" id="sd-go" disabled>보내기</button></div>
     </form>
@@ -90,7 +98,15 @@
   var MAX = 20 * 1024 * 1024, MAX_N = 10, picked = [];
 
   function off(msg) { form.hidden = true; $('sd-off').hidden = false; $('sd-off-sub').textContent = msg; }
-  var who = $('sd-who');
+  var who = $('sd-who'), canPub = false, wantPub = false;
+  function setVis(on) {
+    wantPub = canPub && on;
+    $('sd-vis-pub').setAttribute('aria-pressed', wantPub ? 'true' : 'false');
+    $('sd-vis-own').setAttribute('aria-pressed', wantPub ? 'false' : 'true');
+    $('sd-vis-note').textContent = wantPub ? '공개 자료실에서 로그인 없이 누구나 보고 내려받을 수 있어요.' : 'MY BASE 주인만 볼 수 있어요.';
+  }
+  $('sd-vis-pub').addEventListener('click', function () { setVis(true); });
+  $('sd-vis-own').addEventListener('click', function () { setVis(false); });
   if (!D) off('아직 파일 받을 준비가 안 됐어요.');
   else if (!token) off('받기 링크가 필요해요. 받은 링크를 그대로 열어 주세요.');
   else {
@@ -98,7 +114,10 @@
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j || !j.ok) { off((j && j.error) || '받기 링크가 맞지 않아요.'); return; }
-        who.textContent = j.public ? '보낸 파일은 공개 자료실에 올라가서 누구나 볼 수 있어요.' : '보낸 파일은 MY BASE 주인만 볼 수 있어요.';
+        canPub = !!j.public;
+        $('sd-vis-box').hidden = !canPub;
+        who.textContent = canPub ? '공개로 보내면 공개 자료실에 올라가서 파일을 나눌 수 있어요.' : '보낸 파일은 MY BASE 주인만 볼 수 있어요.';
+        setVis(canPub);
       })
       .catch(function () { who.textContent = ''; });
   }
@@ -164,7 +183,7 @@
         if (f.size > MAX) { fails.push(f.name + ': 20MB가 넘어요'); bar.classList.add('bad'); return; }
         bar.classList.add('busy');
         return readB64(f).then(function (data) {
-          return send({ action: 'inbox', token: token, from: who, note: $('sd-note').value, name: f.name, mime: f.type || 'application/octet-stream', data: data });
+          return send({ action: 'inbox', token: token, from: who, note: $('sd-note').value, public: wantPub, name: f.name, mime: f.type || 'application/octet-stream', data: data });
         }).then(function () { okN += 1; bar.classList.remove('busy'); bar.classList.add('ok'); })
           .catch(function (x) { fails.push(f.name + ': ' + x.message); bar.classList.remove('busy'); bar.classList.add('bad'); });
       });
@@ -173,7 +192,7 @@
       go.textContent = '보내기';
       if (okN) {
         form.hidden = true; $('sd-done').hidden = false;
-        $('sd-done-sub').textContent = '파일 ' + okN + '개를 보냈어요.' + (fails.length ? ' 못 보낸 파일: ' + fails.join(', ') : '');
+        $('sd-done-sub').textContent = '파일 ' + okN + '개를 ' + (wantPub ? '공개로 ' : '주인에게만 ') + '보냈어요.' + (fails.length ? ' 못 보낸 파일: ' + fails.join(', ') : '');
         picked = []; render();
       } else {
         showErr(fails.join(' / ') || '보내지 못했어요.');
