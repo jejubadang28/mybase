@@ -32,7 +32,7 @@ final class Data {
     static final String BASE = "https://jejubadang28.github.io/mybase/";
     static final String SITE = BASE + "index.html";
     /** 저장 모양이 바뀌면 숫자를 올려요. 예전 모양의 읽기 자료는 지우고 다시 받아요. */
-    static final int SHAPE = 2;
+    static final int SHAPE = 3;
 
     private Data() {}
 
@@ -172,6 +172,7 @@ final class Data {
             }
         }
         o.put("words", fresh.length() > 0 ? fresh : any);
+        o.put("mission", missionWords(d, gloss));
         // 공부 현황용 문제 수
         int nKey = 0;
         JSONArray arts = d.optJSONArray("articles");
@@ -187,6 +188,54 @@ final class Data {
         JSONObject test = d.optJSONObject("test");
         o.put("nTest", test == null ? 0 : len(test.optJSONArray("items")));
         return o;
+    }
+
+    /** 알람 '오늘의 단어' 미션용: 새 단어부터 12개까지 {w, ko, ch(헷갈리는 뜻 보기), s(글 속 문장)} */
+    private static JSONArray missionWords(JSONObject d, JSONObject gloss) throws JSONException {
+        JSONArray out = new JSONArray();
+        if (gloss == null) return out;
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        Iterator<String> it = gloss.keys();
+        while (it.hasNext()) keys.add(it.next());
+        java.util.List<String> order = new java.util.ArrayList<>();
+        for (String k : keys) { JSONObject g = gloss.optJSONObject(k); if (g != null && g.optBoolean("isNew")) order.add(k); }
+        for (String k : keys) if (!order.contains(k)) order.add(k);
+        StringBuilder all = new StringBuilder();
+        JSONArray arts = d.optJSONArray("articles");
+        if (arts != null) for (int i = 0; i < arts.length(); i++) {
+            JSONObject a = arts.optJSONObject(i);
+            JSONArray ps = a == null ? null : a.optJSONArray("paragraphs");
+            if (ps != null) for (int j = 0; j < ps.length(); j++) all.append(ps.optString(j)).append("\n");
+        }
+        String text = all.toString();
+        for (String k : order) {
+            if (out.length() >= 12) break;
+            JSONObject g = gloss.optJSONObject(k);
+            if (g == null || g.optString("ko", "").isEmpty()) continue;
+            JSONObject w = new JSONObject().put("w", k).put("ko", g.optString("ko"));
+            JSONArray ch = g.optJSONArray("choices");
+            if (ch != null) w.put("ch", ch);
+            String s = sentenceOf(text, k);
+            if (!s.isEmpty()) w.put("s", s);
+            out.put(w);
+        }
+        return out;
+    }
+
+    /** 글에서 {{보이는꼴|lemma}} 가 든 문장 하나를 표시 없이 꺼내요. */
+    private static String sentenceOf(String text, String lemma) {
+        int at = text.indexOf("|" + lemma + "}}");
+        if (at < 0) return "";
+        int from = Math.max(Math.max(text.lastIndexOf(". ", at), text.lastIndexOf("\n", at)), Math.max(text.lastIndexOf("? ", at), text.lastIndexOf("! ", at)));
+        from = from < 0 ? 0 : from + 1;
+        int to = text.length();
+        for (String end : new String[]{". ", "? ", "! ", "\n"}) {
+            int e = text.indexOf(end, at);
+            if (e >= 0 && e + 1 < to) to = e + 1;
+        }
+        String s = text.substring(from, Math.min(to, text.length())).trim();
+        s = s.replaceAll("\\{\\{([^|}]*)\\|[^}]*\\}\\}", "$1").replaceAll("\\{\\{([^}]*)\\}\\}", "$1");
+        return s.length() > 220 ? "" : s;
     }
 
     private static int len(JSONArray a) {
@@ -266,6 +315,15 @@ final class Data {
         }
         s.put("marks", sum);
 
+        // 다이어리: 오늘·어제 칸만 (알람의 '바로 쓰기'가 이어 쓰고, 썼으면 알람을 건너뛰어요)
+        JSONObject diary = data.optJSONObject("diary");
+        if (diary != null) {
+            JSONObject dy = new JSONObject();
+            String t0 = today(), t1 = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(System.currentTimeMillis() - 86400000L));
+            for (String k : new String[]{t0, t1}) if (diary.optJSONObject(k) != null) dy.put(k, diary.optJSONObject(k));
+            s.put("diary", dy);
+        }
+
         // 일정 (캘린더)
         JSONArray evs = data.optJSONArray("events");
         s.put("events", evs == null ? new JSONArray() : evs);
@@ -282,6 +340,78 @@ final class Data {
             s.put("plan", pl);
         }
         return s;
+    }
+
+    /**
+     * 다이어리 한 칸을 드라이브에 넣어요. 새 드라이브 코드(diaryPut)가 없으면 받아서 합친 뒤 통째로 저장해요.
+     * 실패하면 null 대신 이유를 돌려주고, 다음 새로 고침 때 다시 보내도록 남겨 둬요.
+     */
+    static String diaryPut(Context c, String date, JSONObject entry) {
+        SharedPreferences p = prefs(c);
+        try {
+            JSONObject pend = parse(p.getString("diaryPend", "{}"));
+            pend.put(date, entry);
+            p.edit().putString("diaryPend", pend.toString()).commit();
+        } catch (JSONException ignored) {
+        }
+        // 이 폰에 둔 자료에도 바로 넣어요(위젯·알람 건너뛰기)
+        try {
+            JSONObject st = parse(p.getString("store", "{}"));
+            JSONObject dy = st.optJSONObject("diary");
+            if (dy == null) { dy = new JSONObject(); st.put("diary", dy); }
+            JSONObject cur = dy.optJSONObject(date);
+            if (cur == null) cur = new JSONObject();
+            Iterator<String> it = entry.keys();
+            while (it.hasNext()) { String k = it.next(); cur.put(k, entry.get(k)); }
+            dy.put(date, cur);
+            p.edit().putString("store", st.toString()).apply();
+        } catch (JSONException ignored) {
+        }
+        if (!connected(c)) return "MY BASE와 아직 연결되지 않았어요";
+        return flushDiary(c);
+    }
+
+    /** 남아 있는 다이어리 칸들을 보내요. 모두 보내면 null. */
+    static synchronized String flushDiary(Context c) {
+        SharedPreferences p = prefs(c);
+        String url = p.getString("url", null);
+        JSONObject pend = parse(p.getString("diaryPend", "{}"));
+        if (pend.length() == 0 || url == null) return null;
+        String err = null;
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        Iterator<String> it = pend.keys();
+        while (it.hasNext()) {
+            String date = it.next();
+            JSONObject entry = pend.optJSONObject(date);
+            if (entry == null) { sent.add(date); continue; }
+            try {
+                try {
+                    call(url, auth(p, "diaryPut").put("date", date).put("entry", entry));
+                } catch (IOException e) {
+                    String m = e.getMessage() == null ? "" : e.getMessage();
+                    if (!m.contains("모르는 요청") && !m.contains("쓸 수 없는 기능")) throw e;
+                    // 예전 드라이브 코드: 받아서 그날 칸만 바꿔 통째로 저장
+                    JSONObject data = call(url, auth(p, "load")).optJSONObject("data");
+                    if (data == null) data = new JSONObject();
+                    JSONObject dy = data.optJSONObject("diary");
+                    if (dy == null) { dy = new JSONObject(); data.put("diary", dy); }
+                    JSONObject cur = dy.optJSONObject(date);
+                    if (cur == null) cur = new JSONObject().put("text", "").put("mood", "");
+                    Iterator<String> ks = entry.keys();
+                    while (ks.hasNext()) { String k = ks.next(); cur.put(k, entry.get(k)); }
+                    cur.put("at", System.currentTimeMillis());
+                    dy.put(date, cur);
+                    data.put("_t", System.currentTimeMillis());
+                    call(url, auth(p, "save").put("data", data));
+                }
+                sent.add(date);
+            } catch (IOException | JSONException e) {
+                err = e.getMessage() == null ? "보내지 못했어요" : e.getMessage();
+            }
+        }
+        for (String d : sent) pend.remove(d);
+        p.edit().putString("diaryPend", pend.toString()).apply();
+        return err;
     }
 
     /** 사이트의 공개 파일(위젯용 기본 시간표)을 받아요. */
@@ -306,6 +436,7 @@ final class Data {
             return;
         }
         if (p.getInt("shape", 0) < SHAPE) p.edit().remove("days").putInt("shape", SHAPE).commit();
+        flushDiary(c);
         try {
             // 누구인지, 어떤 메뉴를 허락받았는지
             JSONObject me = call(url, auth(p, "me")).optJSONObject("me");

@@ -298,6 +298,11 @@ final class Render {
     }
 
     private static PendingIntent open(Context c, String hash, int req) {
+        if (hash != null && hash.startsWith("app:")) {
+            Intent i = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_TAB, "app:log".equals(hash) ? 2 : 1)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        }
         return PendingIntent.getActivity(c, req, siteIntent(c, hash),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }

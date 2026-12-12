@@ -16,8 +16,8 @@ import java.util.List;
  */
 final class Config {
     /** 칸 이름 (Rows 가 만드는 칸과 같아요) */
-    static final String[] SECTIONS = {"notice", "classes", "sched", "plan", "memo", "study", "words", "ko"};
-    static final String[] LABELS = {"공지", "수업", "일정", "학습 플랜", "메모", "공부 현황", "오늘의 단어", "오늘의 우리말"};
+    static final String[] SECTIONS = {"notice", "today", "classes", "sched", "plan", "memo", "study", "words", "ko"};
+    static final String[] LABELS = {"공지", "오늘 할 때", "수업", "일정", "학습 플랜", "메모", "공부 현황", "오늘의 단어", "오늘의 우리말"};
 
     static final String[] SIZE_NAMES = {"아주 작게", "작게", "보통", "크게", "아주 크게"};
     private static final float[] SIZES = {11f, 12.5f, 14f, 16f, 18f};
@@ -59,14 +59,15 @@ final class Config {
     String name = "";
 
     /** 빠른 시작: 칸 구성만 바꾸고 글자·모양은 그대로 둬요. {칸, 열(0 왼쪽 · 1 오른쪽), 높이} */
-    static final String[] PRESET_NAMES = {"전체", "메모", "수업·일정", "단어", "학습 플랜", "공부 현황"};
+    static final String[] PRESET_NAMES = {"전체", "메모", "수업·일정", "단어", "학습 플랜", "공부 현황", "오늘 할 때"};
     private static final String[][] PRESETS = {
             {},
             {"memo:0:1"},
             {"classes:0:1", "sched:1:1"},
             {"words:0:1", "ko:1:1"},
             {"plan:0:1"},
-            {"study:0:1", "plan:1:1"}};
+            {"study:0:1", "plan:1:1"},
+            {"today:0:1", "sched:1:1"}};
 
     void preset(int k) {
         if (k <= 0 || k >= PRESETS.length) {
@@ -113,6 +114,7 @@ final class Config {
     static Config defaults() {
         Config c = new Config();
         c.panels.add(new Panel("notice", 0, 0));
+        c.panels.add(new Panel("today", 0, 1));
         c.panels.add(new Panel("classes", 0, 1));
         c.panels.add(new Panel("sched", 0, 1));
         c.panels.add(new Panel("plan", 0, 1));
@@ -183,7 +185,15 @@ final class Config {
             p.on = x.optBoolean("on", true);
             c.panels.add(p);
         }
-        for (Panel p : d.panels) if (find(c, p.s) == null) c.panels.add(p.copy());   // 새로 생긴 칸은 끝에
+        // 새로 생긴 칸은 끝에. '오늘 할 때'는 왼쪽 열 맨 위(공지 다음)에 넣어요
+        for (Panel p : d.panels) {
+            if (find(c, p.s) != null) continue;
+            if ("today".equals(p.s)) {
+                int at = 0;
+                for (int i = 0; i < c.panels.size(); i++) if ("notice".equals(c.panels.get(i).s)) at = i + 1;
+                c.panels.add(at, p.copy());
+            } else c.panels.add(p.copy());
+        }
         c.size = clamp(o.optInt("size", 2), SIZES.length);
         c.round = clamp(o.optInt("round", 2), ROUND_NAMES.length);
         c.bg = clamp(o.optInt("bg", 0), BG_ALPHA.length);

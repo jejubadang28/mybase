@@ -23,6 +23,12 @@ public class ClickActivity extends Activity {
             Render.updateAll(this);
         } else {
             String h = in == null ? null : in.getStringExtra(EXTRA_HASH);
+            if (h != null && h.startsWith("app:")) {   // 위젯 앱의 알람·업데이트 내역 탭
+                startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.EXTRA_TAB, "app:log".equals(h) ? 2 : 1)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                finish();
+                return;
+            }
             try {
                 startActivity(Render.siteIntent(this, h == null ? "" : h));
             } catch (RuntimeException ignored) {

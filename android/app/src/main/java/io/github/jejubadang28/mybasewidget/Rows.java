@@ -118,7 +118,10 @@ final class Rows {
         }
     }
 
+    private static Context appCtx;
+
     private static Map<String, Panel> real(Context c) {
+        appCtx = c.getApplicationContext();
         SharedPreferences p = Data.prefs(c);
         JSONObject days = Data.parse(p.getString("days", "{}"));
         JSONObject store = Data.parse(p.getString("store", "{}"));
@@ -130,6 +133,7 @@ final class Rows {
 
         Map<String, Panel> out = new LinkedHashMap<>();
         put(out, "notice", notices(Data.parse("{\"n\":" + p.getString("notices", "[]") + "}").optJSONArray("n")));
+        put(out, "today", today(c, p));
         if (allowed(p, "classes")) {
             JSONObject live = p.getString("ttLive", null) == null ? null : Data.parse(p.getString("ttLive", "{}"));
             put(out, "classes", classes(Data.parse(p.getString("tt", "{}")), live, Data.owner(p), now));
@@ -148,6 +152,7 @@ final class Rows {
         Map<String, Panel> out = new LinkedHashMap<>();
         String[][] data = {
                 {"notice", "공지", "#notices", "📌 이번 주 토요일 모임|2시 도서관 앞"},
+                {"today", "오늘 할 때", "app:alarm", "|06:00  ✓ 아침 읽기\n21:00  오늘의 문제\n   학원 끝나고 · 약 30분\n23:30  다이어리", "⏰ 다음 알람|06:00  기상 묶음"},
                 {"classes", "오늘 수업 · 월", "#calendar", "|1  국어", "|2  수학 · 지금", "|3  영어", "|4  과학", "|5  체육"},
                 {"sched", "일정", "#calendar", "D-day|D-12  기말고사", "오늘 · 12/7(월)|16:00  동아리 모임", "내일 · 12/8(화)|종일  현장 체험\n18:00  학원"},
                 {"plan", "학습 플랜 1/3", "#plan", "|○ 영어 단어 20개  20분", "|○ 수학 문제집 2쪽  40분", "|✓ 아침 읽기"},
@@ -167,6 +172,39 @@ final class Rows {
             out.put(d[0], pn);
         }
         return out;
+    }
+
+    // ---------- 오늘 할 때: 아침 읽기 · 오늘의 문제(MB 캘린더로 고른 시간) · 다이어리 · 다음 알람 · 업데이트됨 ----------
+    private static Panel today(Context c, SharedPreferences p) {
+        Panel pn = new Panel();
+        pn.title = "오늘 할 때";
+        pn.hash = "app:alarm";
+        long up = p.getLong("updatedAt", 0);
+        if (up > 0 && System.currentTimeMillis() - up < 86400000L && !p.getBoolean("bannerOff", false)) {
+            Row r = row("✦ " + Updater.currentName(c) + " 업데이트됨", "알람이 생겼어요 · 눌러서 새 기능 보기", "app:log");
+            r.bg = R.drawable.row_book_bg;
+            pn.rows.add(r);
+        }
+        List<String[]> lines = Plan.todayLines(c);
+        if (!lines.isEmpty()) {
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            for (String[] l : lines) {
+                if (sb.length() > 0) sb.append("\n");
+                int from = sb.length();
+                sb.append(l[0]);
+                bold(sb, from);
+                boolean done = "1".equals(l[3]);
+                sb.append("  ");
+                int f2 = sb.length();
+                sb.append(done ? "✓ " + l[1] : l[1]);
+                if (done) sb.setSpan(new android.text.style.StrikethroughSpan(), f2 + 2, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (!l[2].isEmpty()) sb.append("\n   ").append(l[2]);
+            }
+            pn.rows.add(row("", sb, "app:alarm"));
+        }
+        String next = Alarms.nextLine(c);
+        if (!next.isEmpty()) pn.rows.add(row("⏰ 다음 알람", next, "app:alarm"));
+        return pn.rows.isEmpty() ? null : pn;
     }
 
     // ---------- 공지 (고정한 것 먼저, 그다음 새것부터) ----------
@@ -623,6 +661,16 @@ final class Rows {
         JSONObject seen = seenAll == null ? null : seenAll.optJSONObject(homeDate);
         Panel pn = new Panel();
         pn.hash = "#read-" + homeDate;
+        // 알람 미션에서 틀린 단어는 맨 위로
+        String missedRaw = appCtx == null ? "[]" : Data.prefs(appCtx).getString("missed_" + today, "[]");
+        List<JSONObject> order = new ArrayList<>();
+        for (int i = 0; i < ws.length(); i++) {
+            JSONObject w = ws.optJSONObject(i);
+            if (w == null) continue;
+            if (missedRaw.contains("\"" + w.optString("w") + "\"")) order.add(0, w);
+            else order.add(w);
+        }
+        ws = new JSONArray(order);
         for (int i = 0; i < ws.length(); i++) {
             JSONObject w = ws.optJSONObject(i);
             if (w == null) continue;

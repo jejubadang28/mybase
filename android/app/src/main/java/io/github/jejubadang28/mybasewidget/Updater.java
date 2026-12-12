@@ -185,9 +185,15 @@ final class Updater {
         public void onReceive(Context c, Intent intent) {
             String a = intent.getAction();
             if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+                Data.prefs(c).edit().putLong("updatedAt", System.currentTimeMillis()).putBoolean("bannerOff", false)
+                        .putBoolean("showNews", true).apply();
+                Alarms.schedule(c);
                 RefreshJob.schedulePeriodic(c);
+                RefreshJob.runSoon(c);
                 Render.updateAll(c);
-                post(c, "위젯 앱을 " + currentName(c) + "(으)로 업데이트했어요", "위젯도 새 버전으로 바뀌었어요", null);
+                post(c, "위젯 앱을 " + currentName(c) + "(으)로 업데이트했어요", Changes.LOG[0][1], PendingIntent.getActivity(c, 75,
+                        new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_TAB, 2).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
                 return;
             }
             if (!ACTION_STATUS.equals(a)) return;

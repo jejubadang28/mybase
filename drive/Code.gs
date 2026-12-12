@@ -7,6 +7,7 @@
 //   MY BASE/받은 파일   다른 사람이 '파일 보내기' 링크로 보낸 파일
 //   MY BASE/MY BASE 읽기 기록   사이트에서 푼 기록 (readmarks-날짜.json)과
 //                   아침 작업이 올리는 그날 읽기 (reading-날짜.json)
+//                   주인이 일정을 저장할 때마다 MB 캘린더 일정 (calendar.json)
 //                   아침 작업이 읽고 올릴 수 있게 이 폴더만 Claude 에 연결된 구글 계정과 '편집자'로 공유해요.
 //
 // KEY 는 GitHub 의 DRIVE_KEY 와 똑같아야 해요. 이 파일을 GitHub 에 올릴 때는 KEY 를 비워 두세요.
@@ -38,7 +39,7 @@ const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 �
 const INBOX_PER_DAY = 60;                   // 하루에 받을 수 있는 파일 수
 const INBOX_DAY_BYTES = 300 * 1024 * 1024;  // 하루에 받을 수 있는 크기 합 (드라이브가 차서 기록 저장이 멈추지 않게)
 const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
-const CODE_VERSION = 7;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+const CODE_VERSION = 8;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
 
 // 처음 한 번 ▶ 실행: 폴더를 만들고 드라이브 권한을 받아요.
 function setup() {
@@ -241,11 +242,56 @@ function route_(p) {
         writeText_(folder_('기록'), dataName_(who), JSON.stringify(data));
       });
       if (who.role !== 'owner') return { ok: true };
+      calendarOut_(data);
       return { ok: true, rebuild: siteDecksChanged_(data.siteDecks) };
     }
+    case 'diaryPut':
+      // 위젯 앱의 '다이어리 바로 쓰기': 그날 일기 한 칸만 합쳐 넣어요(다른 기록은 그대로)
+      return withLock_(function () { return diaryPut_(who, p); });
     default:
       return { ok: false, error: '모르는 요청이에요' };
   }
+}
+
+function diaryPut_(who, p) {
+  const date = String(p.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: '날짜가 이상해요' };
+  const e = p.entry && typeof p.entry === 'object' ? p.entry : {};
+  const folder = folder_('기록'), name = dataName_(who);
+  const f = findFile_(folder, name);
+  const text = f ? f.getBlob().getDataAsString('UTF-8') : '';
+  const data = text ? JSON.parse(text) : {};
+  if (!data.diary || typeof data.diary !== 'object') data.diary = {};
+  const cur = data.diary[date] && typeof data.diary[date] === 'object' ? data.diary[date] : { text: '', mood: '' };
+  if (typeof e.text === 'string') cur.text = e.text.slice(0, 20000);
+  if (typeof e.mood === 'string') cur.mood = e.mood.slice(0, 20);
+  if (e.meals && typeof e.meals === 'object') {
+    const meals = cur.meals && typeof cur.meals === 'object' ? cur.meals : {};
+    ['b', 'l', 'd', 'e'].forEach(function (k) { if (typeof e.meals[k] === 'string') meals[k] = e.meals[k].slice(0, 2000); });
+    cur.meals = meals;
+  }
+  cur.at = Date.now();
+  data.diary[date] = cur;
+  data._t = Date.now();   // 사이트가 '더 새 기록'으로 알고 다시 불러와요
+  writeText_(folder, name, JSON.stringify(data));
+  return { ok: true, at: cur.at };
+}
+
+// 주인의 MB 캘린더 일정을 'MY BASE 읽기 기록' 폴더에 calendar.json 으로 올려요.
+// 그 폴더는 Claude 에 연결된 계정과 공유돼 있어서, 채팅·아침 작업이 일정을 보고 공부 시간을 정할 수 있어요.
+function calendarOut_(data) {
+  try {
+    const evs = Array.isArray(data.events) ? data.events : [];
+    const slim = evs.map(function (e) {
+      return { title: e.title || '', date: e.date || '', start: e.start || '', end: e.end || '', location: e.location || '',
+        dday: !!e.dday, repeat: e.repeat || { freq: 'none' }, skip: e.skip || [] };
+    });
+    const sig = sha_(JSON.stringify(slim));
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('calendarSig') === sig) return;
+    writeText_(folder_(MARKS), 'calendar.json', JSON.stringify({ updated: new Date().toISOString(), events: slim }, null, 1));
+    props.setProperty('calendarSig', sig);
+  } catch (err) {}
 }
 
 // 앱에서 바꾼 발표 공개·지우기 기록(siteDecks)이 지난번과 다르면 사이트를 다시 올려요.
@@ -291,7 +337,7 @@ function testRebuild() {
 // ===== 구글 로그인과 계정 =====
 // 친구 계정이 할 수 있는 일: true 는 늘, 문자열·배열은 그 메뉴를 허락받았을 때만
 const FRIEND_CAN = {
-  ping: true, me: true, logout: true, load: true, save: true, shared: true, widgetToken: true,
+  ping: true, me: true, logout: true, load: true, save: true, shared: true, widgetToken: true, diaryPut: true,
   readings: 'reading',
   list: ['files', 'slides'], get: ['files', 'slides'], fetch: ['files', 'slides'], upload: ['files', 'slides'], siteKey: 'slides',
   tt: 'calendar', schoolFind: 'calendar', schoolClasses: 'calendar'
