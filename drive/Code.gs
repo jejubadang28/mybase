@@ -10,7 +10,8 @@
 //                   주인이 일정을 저장할 때마다 MB 캘린더 일정 (calendar.json)
 //                   아침 작업이 읽고 올릴 수 있게 이 폴더만 Claude 에 연결된 구글 계정과 '편집자'로 공유해요.
 //
-// KEY 는 GitHub 의 DRIVE_KEY 와 똑같아야 해요. 이 파일을 GitHub 에 올릴 때는 KEY 를 비워 두세요.
+// KEY 는 GitHub 의 DRIVE_KEY 와 똑같아야 해요. 코드에 적지 말고 프로젝트 설정 → 스크립트 속성에 DRIVE_KEY 로 넣어 두세요.
+//   그러면 이 코드를 통째로 다시 붙여 넣어도 KEY 가 사라지지 않아요. (예전처럼 아래 KEY 에 직접 적어도 돼요. GitHub 에 올릴 때는 비워 두세요.)
 // 코드를 고치면 "배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포" 를 해야 사이트에 반영돼요.
 //
 // 앱에서 발표를 공개·나만 보기로 바꾸거나 지우면 사이트를 저절로 다시 올려요.
@@ -39,11 +40,16 @@ const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 �
 const INBOX_PER_DAY = 60;                   // 하루에 받을 수 있는 파일 수
 const INBOX_DAY_BYTES = 300 * 1024 * 1024;  // 하루에 받을 수 있는 크기 합 (드라이브가 차서 기록 저장이 멈추지 않게)
 const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
-const CODE_VERSION = 8;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+const CODE_VERSION = 9;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+
+// KEY: 코드에 적은 것이 있으면 그것, 없으면 스크립트 속성 DRIVE_KEY
+function key_() {
+  return KEY || String(PropertiesService.getScriptProperties().getProperty('DRIVE_KEY') || '').trim();
+}
 
 // 처음 한 번 ▶ 실행: 폴더를 만들고 드라이브 권한을 받아요.
 function setup() {
-  if (KEY.length < 16) throw new Error('맨 위 KEY 를 먼저 채워 주세요 (16자 이상).');
+  if (key_().length < 16) throw new Error('KEY 가 없어요. 프로젝트 설정 → 스크립트 속성에 DRIVE_KEY (GitHub 의 DRIVE_KEY 와 같은 값)를 넣어 주세요.');
   ['자료실', '발표', '기록', MARKS, INBOX].forEach(folder_);
   inboxToken_();
   Logger.log('준비 끝: ' + root_().getUrl());
@@ -388,7 +394,7 @@ function cleanMenus_(m) {
 
 // 누가 보냈는지: KEY → 주인, 세션 → 그 계정 (허락받은 계정만)
 function auth_(p) {
-  if (p.key) return KEY.length >= 16 && p.key === KEY ? { role: 'owner', email: ownerEmail_(), menus: MENUS.slice() } : null;
+  if (p.key) { const k = key_(); return k.length >= 16 && p.key === k ? { role: 'owner', email: ownerEmail_(), menus: MENUS.slice() } : null; }
   if (!p.session) return null;
   const s = sessions_()[sha_(String(p.session))];
   if (!s || s.x < Date.now()) return null;
