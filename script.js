@@ -1049,9 +1049,21 @@
       return { no: i + 1, subject: sj.s, ch: sj.ch, o: sj.o, from: pr[0], to: pr[1], state: st };
     });
   }
+  /* 급식: 나이스 급식 식단 TT_LIVE.meals[날짜] = { b(아침)|l(점심)|d(저녁): { m: [메뉴], k: 열량 } } */
+  function mealsOn(key) { var m = TT_LIVE && TT_LIVE.meals && TT_LIVE.meals[key]; return m && typeof m === 'object' ? m : null; }
+  function mealCard(label, time, meal) {
+    var li = el('li', 'meal'), h = el('div', 'meal-h');
+    h.appendChild(el('b', '', label));
+    if (time) h.appendChild(el('span', '', time));
+    if (meal.k) h.appendChild(el('span', 'meal-k', meal.k + ' kcal'));
+    li.appendChild(h);
+    li.appendChild(el('div', 'meal-m', (meal.m || []).join(' · ')));
+    return li;
+  }
   function renderPeriods(box, key, isToday) {
     box.textContent = '';
-    var list = periodState(key, isToday);
+    var list = periodState(key, isToday), ml = mealsOn(key), lunchDone = false;
+    if (ml && ml.b) box.appendChild(mealCard('아침', '', ml.b));
     list.forEach(function (p, i) {
       var li = el('li', 'per' + (p.state === 'later' ? '' : ' ' + p.state) + (p.ch ? ' chg' : ''));
       li.appendChild(el('span', 'no', String(p.no)));
@@ -1062,8 +1074,14 @@
       li.appendChild(s);
       li.appendChild(el('span', 'tm', p.from ? p.from + '–' + p.to : ''));
       box.appendChild(li);
-      if (i === 3 && list.length > 4 && p.to) box.appendChild(el('li', 'lunch', '점심시간 ' + p.to + '–' + ((SITE.periods[4] || [''])[0])));
+      if (i === 3 && list.length > 4) {
+        var lt = p.to ? p.to + '–' + ((SITE.periods[4] || [''])[0]) : '';
+        if (ml && ml.l) { box.appendChild(mealCard('점심', lt, ml.l)); lunchDone = true; }
+        else if (lt) box.appendChild(el('li', 'lunch', '점심시간 ' + lt));
+      }
     });
+    if (ml && ml.l && !lunchDone) box.appendChild(mealCard('점심', '', ml.l));   // 4교시까지만 있는 날은 수업 뒤에
+    if (ml && ml.d) box.appendChild(mealCard('저녁', '방과 후', ml.d));
   }
 
   var calGrid = document.getElementById('cal-grid');

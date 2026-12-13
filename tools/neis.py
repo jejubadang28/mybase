@@ -5,8 +5,10 @@
 # 기록(로그)은 누구나 볼 수 있으니 학교 이름이나 코드는 찍지 않아요.
 import collections
 import datetime
+import html
 import json
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -26,6 +28,38 @@ def call(path, **params):
             return []
         raise RuntimeError(f"나이스 응답: {res.get('CODE')} {res.get('MESSAGE')}")
     return data[path][1]['row']
+
+
+# 급식 메뉴 한 줄에서 알레르기 번호(예: '(5.6.13)', '*5.6.16.')와 표시 기호를 떼요.
+def dish(s):
+    s = html.unescape(s or '')
+    s = re.sub(r'\s*\(\s*\d{1,2}(?:\s*[.,]\s*\d{1,2})*\s*\.?\s*\)', '', s)
+    s = re.sub(r'\s*\d{1,2}(?:\.\d{1,2})+\.?\s*$', '', s)
+    s = re.sub(r'([가-힣)])\d{1,2}\.\s*$', r'\1', s)
+    s = re.sub(r'[*#@^＊＃]+', '', s)
+    return re.sub(r'\s+', ' ', s).strip()[:40]
+
+
+# 급식 식단 → { 날짜: { b(아침)|l(점심)|d(저녁): { m: [메뉴], k: 열량 } } }
+def meals_of(rows):
+    kind = {'1': 'b', '2': 'l', '3': 'd'}
+    out = {}
+    for r in rows:
+        ymd, k = r.get('MLSV_YMD', ''), kind.get(str(r.get('MMEAL_SC_CODE', '')))
+        if len(ymd) != 8 or not k:
+            continue
+        items = [x for x in (dish(t) for t in re.split(r'<br\s*/?>', r.get('DDISH_NM') or '', flags=re.I)) if x][:20]
+        if not items:
+            continue
+        meal = {'m': items}
+        try:
+            kcal = float(re.sub(r'[^\d.]', '', r.get('CAL_INFO') or ''))
+            if kcal > 0:
+                meal['k'] = round(kcal)
+        except ValueError:
+            pass
+        out.setdefault(f'{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}', {})[k] = meal
+    return dict(sorted(out.items()))
 
 
 def main(out_path):
@@ -74,8 +108,17 @@ def main(out_path):
         usual.setdefault(str(wd), {})[str(i)] = c.most_common(1)[0][0]
     usual = {wd: [v.get(str(i), '') for i in range(max(int(k) for k in v) + 1)] for wd, v in usual.items()}
 
+    # 급식은 못 받아도 시간표는 그대로 올려요
+    try:
+        meals = meals_of(call('mealServiceDietInfo', ATPT_OFCDC_SC_CODE=s['ATPT_OFCDC_SC_CODE'], SD_SCHUL_CODE=s['SD_SCHUL_CODE'],
+                              MLSV_FROM_YMD=start.strftime('%Y%m%d'), MLSV_TO_YMD=end.strftime('%Y%m%d')))
+        print(f'급식: {len(meals)}일 치를 받았어요.')
+    except Exception as e:  # noqa: BLE001
+        meals = {}
+        print(f'급식을 받지 못했어요 ({type(e).__name__}). 시간표만 올려요.')
+
     out = {'fetchedAt': datetime.datetime.now(KST).strftime('%Y-%m-%d %H:%M'), 'source': 'neis',
-           'from': start.isoformat(), 'to': end.isoformat(), 'days': out_days, 'usual': usual}
+           'from': start.isoformat(), 'to': end.isoformat(), 'days': out_days, 'usual': usual, 'meals': meals}
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False)
     print(f'{len(out_days)}일 치 시간표를 받았어요 ({start.isoformat()} ~ {end.isoformat()}).')

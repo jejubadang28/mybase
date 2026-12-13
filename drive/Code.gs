@@ -40,7 +40,7 @@ const INBOX_PER_HOUR = 40;                  // 한 시간에 받을 수 있는 �
 const INBOX_PER_DAY = 60;                   // 하루에 받을 수 있는 파일 수
 const INBOX_DAY_BYTES = 300 * 1024 * 1024;  // 하루에 받을 수 있는 크기 합 (드라이브가 차서 기록 저장이 멈추지 않게)
 const FETCH_MAX = 25 * 1024 * 1024;         // 친구가 비공개 파일을 열 때 한 번에 받을 수 있는 크기
-const CODE_VERSION = 9;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
+const CODE_VERSION = 10;                     // 사이트가 '새 코드를 붙여 넣었는지' 알아보는 번호
 
 // KEY: 코드에 적은 것이 있으면 그것, 없으면 스크립트 속성 DRIVE_KEY
 function key_() {
@@ -782,7 +782,7 @@ function schoolTt_(sc) {
   if (dow >= 6) monday += 7 * DAY;   // 토·일이면 다가오는 주를 '이번 주'로 봐요
   const ymd = function (ms, f) { return Utilities.formatDate(new Date(ms), 'Asia/Seoul', f || 'yyyy-MM-dd'); };
   const start = monday - 14 * DAY, end = monday + 11 * DAY;
-  const cache = CacheService.getScriptCache(), ck = 'tt:' + [sc.office, sc.code, sc.grade, sc.cls, ymd(start, 'yyyyMMdd')].join(':');
+  const cache = CacheService.getScriptCache(), ck = 'tt2:' + [sc.office, sc.code, sc.grade, sc.cls, ymd(start, 'yyyyMMdd')].join(':');
   const hit = cache.get(ck);
   if (hit) return JSON.parse(hit);
   const path = sc.kind.indexOf('초등') !== -1 ? 'elsTimetable' : sc.kind.indexOf('중학') !== -1 ? 'misTimetable' : 'hisTimetable';
@@ -818,8 +818,35 @@ function schoolTt_(sc) {
     fetchedAt: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), source: 'neis', custom: true,
     school: { name: sc.name, grade: sc.grade, cls: sc.cls }, from: ymd(start), to: ymd(end), days: outDays, usual: usual
   };
+  try { out.meals = schoolMeals_(sc, ymd(start, 'yyyyMMdd'), ymd(end, 'yyyyMMdd')); } catch (e) { out.meals = {}; }   // 급식은 못 받아도 시간표는 보여 줘요
   try { cache.put(ck, JSON.stringify(out), 10800); } catch (e) {}
   return out;
+}
+
+// 급식 식단 { 날짜: { b(아침)|l(점심)|d(저녁): { m: [메뉴], k: 열량 } } }. 모양은 tools/neis.py 와 같아요.
+function schoolMeals_(sc, from, to) {
+  const rows = neis_('mealServiceDietInfo', { ATPT_OFCDC_SC_CODE: sc.office, SD_SCHUL_CODE: sc.code, MLSV_FROM_YMD: from, MLSV_TO_YMD: to });
+  const KIND = { '1': 'b', '2': 'l', '3': 'd' }, out = {};
+  rows.forEach(function (r) {
+    const d = String(r.MLSV_YMD || ''), k = KIND[String(r.MMEAL_SC_CODE || '')];
+    if (d.length !== 8 || !k) return;
+    const m = String(r.DDISH_NM || '').split(/<br\s*\/?>/i).map(mealDish_).filter(Boolean).slice(0, 20);
+    if (!m.length) return;
+    const meal = { m: m }, kcal = parseFloat(String(r.CAL_INFO || '').replace(/[^\d.]/g, ''));
+    if (kcal > 0) meal.k = Math.round(kcal);
+    const key = d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6);
+    (out[key] = out[key] || {})[k] = meal;
+  });
+  return out;
+}
+
+// 메뉴 한 줄에서 알레르기 번호(예: '(5.6.13)', '*5.6.16.')와 표시 기호를 떼요.
+function mealDish_(s) {
+  return String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\s*\(\s*\d{1,2}(?:\s*[.,]\s*\d{1,2})*\s*\.?\s*\)/g, '')
+    .replace(/\s*\d{1,2}(?:\.\d{1,2})+\.?\s*$/, '')
+    .replace(/([가-힣)])\d{1,2}\.\s*$/, '$1')
+    .replace(/[*#@^＊＃]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
 
 // 아침 작업이 'MY BASE 읽기 기록' 폴더에 올린 reading-날짜.json 을 최근 것부터 돌려줘요.
