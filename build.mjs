@@ -47,6 +47,29 @@ let AUTH_MODE = !!CLIENT_ID;
 if (AUTH_MODE && !(DRIVE_URL && DRIVE_KEY)) { AUTH_MODE = false; console.log('구글 로그인은 드라이브 연결(DRIVE_URL·DRIVE_KEY)이 있어야 해서 이번에는 비밀번호 방식으로 만들어요.'); }
 const drivePublic = DRIVE_URL ? `<script>window.DRIVE = ${JSON.stringify({ url: DRIVE_URL })};</script>\n` : '';
 
+// 드라이브 코드 저절로 바꾸기: Apps Script 에 시작 파일(drive/Boot.gs)을 붙여 넣어 두었으면,
+// 이번 커밋의 drive/Code.gs 로 바꾸라고 알려요. 시작 파일이 아니면(예전 방식) 알림만 남기고 넘어가요.
+async function driveCodeUpdate() {
+  const sha = (process.env.GITHUB_SHA || '').trim();
+  if (!DRIVE_URL || !DRIVE_KEY || !/^[0-9a-f]{40}$/.test(sha)) return;
+  try {
+    const { createHash } = await import('node:crypto');
+    const hash = createHash('sha256').update(readFileSync('drive/Code.gs')).digest('hex');
+    const r = await fetch(DRIVE_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'codeUpdate', key: DRIVE_KEY, sha, hash }),
+      signal: AbortSignal.timeout(60000),
+    });
+    const j = await driveJson(r);
+    if (j && j.ok) console.log(j.changed ? `드라이브 코드를 새 코드로 바꿨어요 (코드 ${j.v || '?'}).` : '드라이브 코드: 바뀐 것 없음.');
+    else if (j && typeof j.boot === 'undefined') console.log('드라이브 코드: 아직 시작 파일(drive/Boot.gs)을 붙여 넣지 않아서 저절로 바꾸지 못해요.');
+    else console.log('드라이브 코드를 바꾸지 못했어요: ' + ((j && j.error) || '답이 없어요'));
+  } catch (e) {
+    console.log('드라이브 코드를 바꾸지 못했어요: ' + ((e && e.message) || e));
+  }
+}
+await driveCodeUpdate();
+
 // 앱에서 발표의 '공개하기'나 '지우기'를 누르면 드라이브 기록(data.json)의 siteDecks 에 적혀요.
 // 여기서 그 기록을 읽어 와서 사이트를 그대로 맞춰요. 못 읽으면 data.js 에 적힌 대로만 만들어요.
 async function driveStore() {
