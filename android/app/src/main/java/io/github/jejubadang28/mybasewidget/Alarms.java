@@ -137,8 +137,50 @@ final class Alarms {
     }
 
     static Alarm get(Context c, int id) {
+        if (id == TEST_ID) return testAlarm(c);
         for (Alarm a : load(c)) if (a.id == id) return a;
         return null;
+    }
+
+    // ---------- 울려 보기 (시험) ----------
+
+    /** 울려 보기용 알람 번호. 고치는 화면의 설정을 그대로 복사해 따로 두고, 진짜 알람 목록·기록은 건드리지 않아요. */
+    static final int TEST_ID = -7;
+
+    private static Alarm testAlarm(Context c) {
+        try {
+            Alarm a = Alarm.from(new JSONObject(Data.prefs(c).getString("alarmTest", "")));
+            a.id = TEST_ID;
+            a.on = true;
+            return a;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** a 의 설정으로 울려 봐요. afterSec 이 0 이면 바로, 아니면 그만큼 뒤에 진짜 알람처럼 예약해서 울려요. */
+    static void test(Context c, Alarm a, int afterSec) {
+        int minute = a.times[0];
+        for (int m : a.times) if (m >= a.missionFrom) { minute = m; break; }   // 미션이 걸리는 시각으로
+        try {
+            JSONObject o = a.toJson().put("id", TEST_ID).put("on", true).put("label", "울려 보기 · " + a.title());
+            Data.prefs(c).edit().putString("alarmTest", o.toString()).remove("snz_" + TEST_ID).commit();
+        } catch (JSONException e) {
+            return;
+        }
+        if (afterSec <= 0) {
+            clearPending(c, TEST_ID);
+            Intent svc = new Intent(c, AlarmService.class).setAction(AlarmService.ACTION_RING)
+                    .putExtra("id", TEST_ID).putExtra("min", minute).putExtra("mode", "test");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) c.startForegroundService(svc);
+            else c.startService(svc);
+        } else {
+            addPending(c, TEST_ID, "test", minute, System.currentTimeMillis() + afterSec * 1000L);
+        }
+    }
+
+    static boolean isTest(String mode) {
+        return "test".equals(mode);
     }
 
     static void put(Context c, Alarm a) {

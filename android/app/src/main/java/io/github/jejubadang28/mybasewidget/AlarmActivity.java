@@ -31,6 +31,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -230,8 +231,11 @@ public class AlarmActivity extends Activity {
     }
 
     private void snooze() {
-        Alarms.useSnooze(this, a);
-        Alarms.addPending(this, a.id, "snooze", min, System.currentTimeMillis() + a.snoozeMin * 60000L);
+        if (Alarms.isTest(mode)) Alarms.addPending(this, a.id, "test", min, System.currentTimeMillis() + a.snoozeMin * 60000L);
+        else {
+            Alarms.useSnooze(this, a);
+            Alarms.addPending(this, a.id, "snooze", min, System.currentTimeMillis() + a.snoozeMin * 60000L);
+        }
         AlarmService.send(this, AlarmService.ACTION_STOP);
         ringing = false;
         finish();
@@ -633,7 +637,8 @@ public class AlarmActivity extends Activity {
         h.removeCallbacks(idle);
         stopSensors();
         AlarmService.send(this, AlarmService.ACTION_STOP);
-        if (a.wake) Alarms.addPending(this, a.id, "check", min, System.currentTimeMillis() + 5 * 60000L);
+        if (Alarms.isTest(mode)) Toast.makeText(this, "울려 보기 끝 · 진짜 알람 기록은 그대로예요", Toast.LENGTH_LONG).show();
+        else if (a.wake) Alarms.addPending(this, a.id, "check", min, System.currentTimeMillis() + 5 * 60000L);
         else if (a.stopRest) Alarms.markUp(this, a.id);
         Render.updateAll(this);
         showAfter();
