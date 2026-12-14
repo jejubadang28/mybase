@@ -1088,6 +1088,11 @@ body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is
 .dy-meal { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
 .dy-meal-l { display: block; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
 .dy-meal-t { width: 100%; resize: vertical; min-height: 84px; font-size: 15px; line-height: 1.7; }
+.dy-sch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 10px; }
+.dy-sch[hidden] { display: none; }
+.dy-sch-l { font-size: 12px; color: var(--muted); margin-right: 2px; }
+.dy-sch .chip-btn { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.dy-sch-all { min-height: 34px; padding: 0 8px; font-size: 13px; }
 .dy-chip.ai { background: var(--tint); color: var(--brand); }
 .dy-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .dy-ai { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 10px 14px; margin-bottom: 10px; }

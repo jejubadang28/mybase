@@ -925,6 +925,7 @@
         try { if (t) localStorage.setItem('mybase-tt', JSON.stringify(t)); else localStorage.removeItem('mybase-tt'); } catch (e) {}
         if (calGrid) { refreshCalendar(); renderWeekTable(); } else renderGlance();
         refreshPlan();
+        if (typeof renderDySchool === 'function') renderDySchool();
       }
       return j;
     });
@@ -3075,6 +3076,53 @@
     $('dy-p-food').hidden = t !== 'food';
     $('dy-p-ai').hidden = t !== 'ai';
   }
+  /* 먹은 것: 그날 학교 급식 메뉴를 단추로 보여 줘요. 누른 메뉴는 그 칸 첫 줄(메뉴 줄)에 '메뉴, 메뉴'로 들어가고,
+     다시 누르면 빠져요. 첫 줄이 급식 메뉴로만 되어 있을 때 그 줄을 메뉴 줄로 봐요. */
+  var DY_SCHOOL = ['b', 'l', 'd'];
+  function dyMenuLine(text, items) {
+    var parts = String(text || '').split('\n')[0].split(/\s*,\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!parts.length) return null;
+    for (var i = 0; i < parts.length; i++) if (items.indexOf(parts[i]) < 0) return null;
+    return parts;
+  }
+  function dySetMenu(t, items, picked) {
+    var lines = t.value.split('\n'), had = dyMenuLine(t.value, items);
+    var line = items.filter(function (x, i) { return picked.indexOf(x) >= 0 && items.indexOf(x) === i; }).join(', ');
+    if (had) { if (line) lines[0] = line; else lines.shift(); }
+    else if (line) { if (!t.value.trim()) lines = []; lines.unshift(line); }
+    t.value = lines.join('\n');
+    t.dispatchEvent(new Event('input'));
+  }
+  function renderDySchool() {
+    if (!$('dy-meal-l')) return;
+    var ml = mealsOn(dyDate);
+    DY_SCHOOL.forEach(function (k) {
+      var t = $('dy-meal-' + k), box = $('dy-sch-' + k);
+      if (!box) { box = el('div', 'dy-sch'); box.id = 'dy-sch-' + k; t.parentNode.insertBefore(box, t); }
+      box.textContent = '';
+      var meal = ml && ml[k], items = meal && Array.isArray(meal.m) ? meal.m.filter(Boolean) : [];
+      box.hidden = !items.length;
+      if (!items.length) return;
+      var picked = dyMenuLine(t.value, items) || [];
+      box.appendChild(el('span', 'dy-sch-l', '급식'));
+      items.forEach(function (x) {
+        var on = picked.indexOf(x) >= 0;
+        var b = el('button', 'chip-btn dy-sch-c', (on ? '✓ ' : '+ ') + x); b.type = 'button';
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.setAttribute('aria-label', x + (on ? ' 빼기' : ' 넣기'));
+        b.addEventListener('click', function () {
+          var cur = dyMenuLine(t.value, items) || [];
+          dySetMenu(t, items, cur.indexOf(x) >= 0 ? cur.filter(function (y) { return y !== x; }) : cur.concat([x]));
+        });
+        box.appendChild(b);
+      });
+      if (picked.length < items.length) {
+        var all = el('button', 'text-btn dy-sch-all', '다 넣기'); all.type = 'button';
+        all.addEventListener('click', function () { dySetMenu(t, items, items.slice()); });
+        box.appendChild(all);
+      }
+    });
+  }
   function renderDiaryDay() {
     var t = $('dy-text'); if (!t) return;
     var today = ymd(new Date()), e = diaryEntry(dyDate);
@@ -3082,6 +3130,7 @@
     $('dy-next').disabled = dyDate >= today;
     t.value = e ? e.text || '' : '';
     MEALS.forEach(function (m) { $('dy-meal-' + m[0]).value = e && e.meals ? e.meals[m[0]] || '' : ''; });
+    renderDySchool();
     var list = aiOf(e);
     dyAi = list.map(function (x) { return { t: x.t, open: list.length === 1 }; });
     renderAiList();
@@ -3233,6 +3282,7 @@
     MEALS.forEach(function (m) {
       $('dy-meal-' + m[0]).addEventListener('input', dyInput);
       $('dy-meal-' + m[0]).addEventListener('blur', dyBlur);
+      if (DY_SCHOOL.indexOf(m[0]) >= 0) $('dy-meal-' + m[0]).addEventListener('input', renderDySchool);
     });
     $('dy-t-write').addEventListener('click', function () { setDyTab('write'); });
     $('dy-t-food').addEventListener('click', function () { setDyTab('food'); });
