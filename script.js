@@ -3004,7 +3004,7 @@
   var MEALS = [['b', '아침'], ['l', '점심'], ['d', '저녁'], ['e', '기타']];
   var dyDate = ymd(new Date()), dyTimer = null, dyTab = 'write', dySel = ymd(new Date()), dyMonth = null;
   var dyMode = 'cal';
-  try { dyMode = localStorage.getItem('mb-dy-mode') === 'list' ? 'list' : 'cal'; } catch (e) {}
+  try { var dym = localStorage.getItem('mb-dy-mode'); dyMode = dym === 'list' || dym === 'dev' ? dym : 'cal'; } catch (e) {}
   function diaryAll() { if (!store.diary || typeof store.diary !== 'object') store.diary = {}; return store.diary; }
   function diaryEntry(k) { return diaryAll()[k] || null; }
   function moodOf(e) { return e ? MOODS.filter(function (m) { return m[0] === e.mood; })[0] || null : null; }
@@ -3022,8 +3022,10 @@
     if (Object.keys(meals).length) e.meals = meals; else delete e.meals;
     var ai = dyAi.filter(function (x) { return String(x.t || '').trim(); }).map(function (x) { return { t: x.t }; });
     if (ai.length) e.ai = ai; else delete e.ai;
+    var dv = $('dy-dev');
+    if (dv && dvOn()) { if (dv.value.trim()) e.dev = dv.value; else delete e.dev; }
     e.at = Date.now();
-    if (!e.text.trim() && !e.mood && !e.meals && !e.ai) delete all[dyDate]; else all[dyDate] = e;
+    if (!e.text.trim() && !e.mood && !e.meals && !e.ai && !e.dev) delete all[dyDate]; else all[dyDate] = e;
     saveStore();
     $('dy-saved').textContent = '저장했어요';
     foodCount();
@@ -3071,10 +3073,13 @@
     dyTab = t;
     $('dy-t-write').setAttribute('aria-selected', t === 'write' ? 'true' : 'false');
     $('dy-t-food').setAttribute('aria-selected', t === 'food' ? 'true' : 'false');
+    if (t === 'dev' && !dvOn()) t = dyTab = 'write';
     $('dy-t-ai').setAttribute('aria-selected', t === 'ai' ? 'true' : 'false');
+    $('dy-t-dev').setAttribute('aria-selected', t === 'dev' ? 'true' : 'false');
     $('dy-p-write').hidden = t !== 'write';
     $('dy-p-food').hidden = t !== 'food';
     $('dy-p-ai').hidden = t !== 'ai';
+    $('dy-p-dev').hidden = t !== 'dev';
   }
   /* 먹은 것: 그날 학교 급식 메뉴를 단추로 보여 줘요. 누른 메뉴는 그 칸 첫 줄(메뉴 줄)에 '메뉴, 메뉴'로 들어가고,
      다시 누르면 빠져요. 첫 줄이 급식 메뉴로만 되어 있을 때 그 줄을 메뉴 줄로 봐요. */
@@ -3131,6 +3136,8 @@
     t.value = e ? e.text || '' : '';
     MEALS.forEach(function (m) { $('dy-meal-' + m[0]).value = e && e.meals ? e.meals[m[0]] || '' : ''; });
     renderDySchool();
+    $('dy-dev').value = e && e.dev ? e.dev : '';
+    renderDvDay();
     var list = aiOf(e);
     dyAi = list.map(function (x) { return { t: x.t, open: list.length === 1 }; });
     renderAiList();
@@ -3154,7 +3161,8 @@
   window.openDiaryDay = function (k) {
     if (!parseYmd(k) || isNaN(parseYmd(k)) || k > ymd(new Date())) return false;
     if (dyTimer) saveDiaryNow();
-    if (k !== dyDate) dyTab = 'write';
+    if (dvWant === k) { dyTab = 'dev'; dvWant = null; }
+    else if (k !== dyDate) dyTab = 'write';
     dyDate = k; dySel = k;
     renderDiaryDay();
     return true;
@@ -3166,10 +3174,128 @@
     dyMode = m;
     try { localStorage.setItem('mb-dy-mode', m); } catch (e) {}
     $('dy-m-cal').setAttribute('aria-pressed', m === 'cal' ? 'true' : 'false');
+    if (m === 'dev' && !dvOn()) m = dyMode = 'cal';
     $('dy-m-list').setAttribute('aria-pressed', m === 'list' ? 'true' : 'false');
+    $('dy-m-dev').setAttribute('aria-pressed', m === 'dev' ? 'true' : 'false');
+    $('dy-m-dev').hidden = !dvOn();
     $('dy-cal-box').hidden = m !== 'cal';
     $('dy-list-box').hidden = m !== 'list';
-    if (m === 'cal') renderDyCal(); else renderDyList();
+    $('dy-dev-box').hidden = m !== 'dev';
+    if (m === 'cal') renderDyCal(); else if (m === 'list') renderDyList(); else renderDyDev();
+  }
+
+  /* ---------- 개발일지: 주인만 (book/devlog.bin, 문제집 글과 같은 열쇠로 잠금) ----------
+     { v, updated, days: [{ d, t, tags: [], items: [] }] } — Claude 가 사이트를 고친 날마다 하루 한 칸씩 써요(tools/devlog.mjs).
+     내 메모는 그날 일기의 dev 칸(store.diary[날짜].dev)에 저장돼요(다이어리처럼 나만 봐요). */
+  var DV_TAGS = ['아침 읽기', '사이트', '위젯 앱', '드라이브', '발표', '보안'];
+  var dvData = null, dvP = null, dvFilter = '', dvWant = null;
+  function dvOn() { return OWNER && !!(window.crypto && crypto.subtle && window.TextDecoder); }
+  function dvLoad() {
+    if (dvData) return Promise.resolve(dvData);
+    var k = store.bookImgKey;
+    if (!dvOn() || !k) return Promise.resolve(null);
+    if (!dvP) {
+      dvP = Promise.all([
+        fetch('book/devlog.bin', { cache: 'no-cache' }).then(function (res) { if (!res.ok) throw new Error('없음'); return res.arrayBuffer(); }),
+        bkCryptoKey(k)
+      ]).then(function (x) {
+        var buf = new Uint8Array(x[0]);
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, x[1], buf.slice(12));
+      }).then(function (plain) {
+        var j = JSON.parse(new TextDecoder().decode(plain));
+        dvData = j && Array.isArray(j.days) ? j : null;
+        return dvData;
+      }).catch(function () { dvP = null; return null; });
+    }
+    return dvP;
+  }
+  /* 기록한 날(자동 기록 + 내 메모만 있는 날), 최근 날부터 */
+  function dvDays() {
+    var map = {};
+    ((dvData && dvData.days) || []).forEach(function (x) {
+      if (x && x.d) map[x.d] = { d: x.d, t: x.t || '', tags: Array.isArray(x.tags) ? x.tags : [], items: Array.isArray(x.items) ? x.items : [] };
+    });
+    var all = diaryAll();
+    Object.keys(all).forEach(function (k) {
+      var m = all[k] && String(all[k].dev || '').trim();
+      if (!m) return;
+      if (!map[k]) map[k] = { d: k, t: '', tags: [], items: [] };
+      map[k].memo = all[k].dev;
+    });
+    return Object.keys(map).sort().reverse().map(function (k) { return map[k]; });
+  }
+  function dvTag(t) { var x = el('span', 'dv-tag', t); x.setAttribute('data-t', String(DV_TAGS.indexOf(t))); return x; }
+  function dvCard(x, inDay) {
+    var c = el('article', inDay ? 'dv-card dv-card-day' : 'dv-card');
+    var top = el('div', 'dv-top');
+    if (!inDay) {
+      var a = el('a', 'dv-date', ymdLabel(x.d)); a.href = '#diary-' + x.d;
+      a.addEventListener('click', function () { dvWant = x.d; });
+      top.appendChild(a);
+    }
+    x.tags.forEach(function (t) { top.appendChild(dvTag(t)); });
+    if (top.childNodes.length) c.appendChild(top);
+    if (x.t) c.appendChild(el('h3', 'dv-t', x.t));
+    if (x.items.length) {
+      var ul = el('ul', 'dv-items');
+      x.items.forEach(function (i) { ul.appendChild(el('li', '', i)); });
+      c.appendChild(ul);
+    }
+    if (!inDay && x.memo) {
+      var m = el('div', 'dv-memo');
+      m.appendChild(el('b', '', '내 메모'));
+      m.appendChild(el('p', '', x.memo));
+      c.appendChild(m);
+    }
+    return c;
+  }
+  function renderDyDev() {
+    var box = $('dy-dev-box'); box.textContent = '';
+    if (!dvOn()) return;
+    if (!dvData) {
+      box.appendChild(el('p', 'muted dv-msg', store.bookImgKey ? '여는 중…' : '열쇠를 아직 받지 못했어요. 아침 읽기를 한 번 열면 받아 와요.'));
+      if (store.bookImgKey) dvLoad().then(function (j) {
+        if (dyMode !== 'dev' || curView() !== 'diary') return;
+        if (j) renderDyDev(); else { box.textContent = ''; box.appendChild(el('p', 'muted dv-msg', '개발일지를 열지 못했어요. 잠시 뒤에 다시 열어 주세요.')); }
+      });
+      return;
+    }
+    var days = dvDays(), first = days.length ? days[days.length - 1].d : null;
+    if (first) {
+      var span = Math.round((parseYmd(ymd(new Date())) - parseYmd(first)) / 86400000) + 1;
+      box.appendChild(el('p', 'muted dv-sum', ymdLabel(first) + '부터 오늘까지 ' + span + '일 · 기록한 날 ' + days.length + '일 · 나만 봐요'));
+    }
+    var chips = el('div', 'chips dv-filter');
+    [''].concat(DV_TAGS).forEach(function (t) {
+      var b = el('button', 'chip-btn', t || '전체'); b.type = 'button';
+      b.setAttribute('aria-pressed', dvFilter === t ? 'true' : 'false');
+      b.addEventListener('click', function () { dvFilter = t; renderDyDev(); });
+      chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    var line = el('div', 'dv-line'), n = 0;
+    days.forEach(function (x) {
+      if (dvFilter && x.tags.indexOf(dvFilter) === -1) return;
+      line.appendChild(dvCard(x, false)); n++;
+    });
+    if (!n) line.appendChild(el('p', 'muted dv-msg', '이 주제로 기록한 날이 없어요.'));
+    box.appendChild(line);
+  }
+  /* 하루 화면의 '개발' 탭 */
+  function renderDvDay() {
+    var on = dvOn();
+    $('dy-t-dev').hidden = !on;
+    if (!on) return;
+    var box = $('dv-day'); box.textContent = '';
+    var x = null;
+    ((dvData && dvData.days) || []).forEach(function (d) { if (d && d.d === dyDate) x = d; });
+    if (x) box.appendChild(dvCard({ d: x.d, t: x.t || '', tags: x.tags || [], items: x.items || [] }, true));
+    else box.appendChild(el('p', 'muted dv-msg', dvData ? '이날은 개발 기록이 없어요.' : (store.bookImgKey ? '여는 중…' : '열쇠를 아직 받지 못했어요. 아침 읽기를 한 번 열면 받아 와요.')));
+    var days = dvDays().map(function (d) { return d.d; }), prev = null, next = null;
+    days.forEach(function (d) { if (d < dyDate && (!prev || d > prev)) prev = d; if (d > dyDate && (!next || d < next)) next = d; });
+    $('dv-prev').hidden = !prev; if (prev) { $('dv-prev').textContent = '‹ ' + ymdLabel(prev); $('dv-prev').setAttribute('data-k', prev); }
+    $('dv-next').hidden = !next; if (next) { $('dv-next').textContent = ymdLabel(next) + ' ›'; $('dv-next').setAttribute('data-k', next); }
+    if (!dvData && store.bookImgKey) dvLoad().then(function (j) { if (j && curView() === 'diary-day') renderDvDay(); });
   }
   function renderDyPeek() {
     var box = $('dy-peek'); box.textContent = '';
@@ -3287,6 +3413,14 @@
     $('dy-t-write').addEventListener('click', function () { setDyTab('write'); });
     $('dy-t-food').addEventListener('click', function () { setDyTab('food'); });
     $('dy-t-ai').addEventListener('click', function () { setDyTab('ai'); });
+    $('dy-t-dev').addEventListener('click', function () { setDyTab('dev'); });
+    $('dy-dev').addEventListener('input', dyInput);
+    $('dy-dev').addEventListener('blur', dyBlur);
+    ['dv-prev', 'dv-next'].forEach(function (id) {
+      $(id).addEventListener('click', function () { var k = this.getAttribute('data-k'); if (k) { if (dyTimer) saveDiaryNow(); dvWant = k; goDiaryDay(k); } });
+    });
+    $('dv-all').addEventListener('click', function () { if (dyTimer) saveDiaryNow(); dyMode = 'dev'; location.hash = '#diary'; });
+    $('dy-m-dev').addEventListener('click', function () { setDyMode('dev'); });
     $('dy-ai-add').addEventListener('click', function () {
       dyAi.forEach(function (x) { x.open = false; });
       dyAi.push({ t: '', open: true }); renderAiList();
@@ -3308,7 +3442,7 @@
     onStoreReload(function () {
       if (curView() === 'diary') setDyMode(dyMode);
       var a = document.activeElement;
-      if (curView() === 'diary-day' && !dyTimer && !(a && (a.id === 'dy-text' || a.hasAttribute('data-meal') || a.classList.contains('dy-ai-t')))) renderDiaryDay();
+      if (curView() === 'diary-day' && !dyTimer && !(a && (a.id === 'dy-text' || a.id === 'dy-dev' || a.hasAttribute('data-meal') || a.classList.contains('dy-ai-t')))) renderDiaryDay();
     });
   }
 

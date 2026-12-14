@@ -436,6 +436,7 @@
       <div class="seg sm dy-mode" role="group" aria-label="보기 방식">
         <button type="button" id="dy-m-cal" aria-pressed="true">달력</button>
         <button type="button" id="dy-m-list" aria-pressed="false">목록</button>
+        <button type="button" id="dy-m-dev" aria-pressed="false" hidden>개발일지</button>
       </div>
     </div>
     <div id="dy-cal-box">
@@ -453,6 +454,7 @@
       <a class="dy-new" id="dy-new" href="#diary">오늘 일기 쓰기</a>
       <div id="dy-months"></div>
     </div>
+    <div id="dy-dev-box" hidden></div>
   </section>
 
   <!-- 다이어리: 하루 (일기 | 먹은 것 탭) -->
@@ -468,6 +470,7 @@
       <button type="button" role="tab" id="dy-t-write" aria-controls="dy-p-write" aria-selected="true">일기</button>
       <button type="button" role="tab" id="dy-t-food" aria-controls="dy-p-food" aria-selected="false">먹은 것<span id="dy-food-n"></span></button>
       <button type="button" role="tab" id="dy-t-ai" aria-controls="dy-p-ai" aria-selected="false">AI 대화<span id="dy-ai-n"></span></button>
+      <button type="button" role="tab" id="dy-t-dev" aria-controls="dy-p-dev" aria-selected="false" hidden>개발</button>
     </div>
     <div id="dy-p-write" role="tabpanel" aria-labelledby="dy-t-write">
       <div class="chips dy-moods" id="dy-moods" role="group" aria-label="오늘 기분"></div>
@@ -497,6 +500,18 @@
       <p class="muted dy-food-hint">그날 AI와 나눈 대화를 요약해서 붙여 넣어요. 여러 개면 하나씩 더해요. 첫 줄이 제목이 돼요.</p>
       <div id="dy-ai-list"></div>
       <button type="button" class="dy-new dy-add" id="dy-ai-add">대화 기록 더하기</button>
+    </div>
+    <!-- 개발일지: 주인만 (book/devlog.bin 을 문제집과 같은 열쇠로 풀어요) -->
+    <div id="dy-p-dev" role="tabpanel" aria-labelledby="dy-t-dev" hidden>
+      <p class="muted dy-food-hint">이날 만든 것 · 나만 봐요</p>
+      <div id="dv-day"></div>
+      <label class="dv-memo-l" for="dy-dev">내 메모</label>
+      <textarea class="field dy-meal-t" id="dy-dev" rows="4" placeholder="만들면서 막힌 것, 새로 알게 된 것, 다음에 할 것"></textarea>
+      <div class="dv-nav">
+        <button type="button" class="text-btn" id="dv-prev" hidden></button>
+        <button type="button" class="text-btn" id="dv-all">개발일지 모아 보기</button>
+        <button type="button" class="text-btn" id="dv-next" hidden></button>
+      </div>
     </div>
     <p class="dy-saved muted" id="dy-saved" aria-live="polite"></p>
   </section>

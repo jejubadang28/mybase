@@ -1093,6 +1093,31 @@ body.is-guest:not(.can-upload) [data-upload], body.is-guest #inbox-open, body.is
 .dy-sch-l { font-size: 12px; color: var(--muted); margin-right: 2px; }
 .dy-sch .chip-btn { min-height: 34px; padding: 0 12px; font-size: 13px; }
 .dy-sch-all { min-height: 34px; padding: 0 8px; font-size: 13px; }
+/* 개발일지 (주인만) */
+.dv-sum { margin: 0 0 10px; font-size: 13px; text-align: left; }
+.dv-filter { margin-bottom: 16px; }
+.dv-filter .chip-btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.dv-line { position: relative; margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--line); text-align: left; }
+.dv-card { position: relative; margin: 0 0 18px; text-align: left; }
+.dv-line .dv-card::before { content: ''; position: absolute; left: -25px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--brand); box-sizing: border-box; }
+.dv-card-day { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.dv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dv-date { font-size: 13px; color: var(--muted); text-decoration: none; margin-right: 2px; }
+.dv-date:hover { color: var(--link); text-decoration: underline; }
+.dv-tag { display: inline-block; font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 9px; border: 1px solid currentColor; color: var(--muted); }
+.dv-tag[data-t="0"] { color: #2f8a57; } .dv-tag[data-t="1"] { color: #3a6fc4; } .dv-tag[data-t="2"] { color: #8a5cc7; }
+.dv-tag[data-t="3"] { color: #b8741f; } .dv-tag[data-t="4"] { color: #c24f7a; } .dv-tag[data-t="5"] { color: #c94a4a; }
+.dv-t { margin: 4px 0 4px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.dv-card-day .dv-t { font-size: 17px; margin-top: 6px; }
+.dv-items { margin: 0; padding-left: 18px; }
+.dv-items li { font-size: 14.5px; line-height: 1.65; margin: 2px 0; word-break: keep-all; overflow-wrap: anywhere; }
+.dv-memo { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--soft); }
+.dv-memo b { font-size: 12px; color: var(--muted); font-weight: 600; }
+.dv-memo p { margin: 2px 0 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.dv-msg { font-size: 14px; text-align: left; }
+.dv-memo-l { display: block; font-size: 15px; font-weight: 700; margin: 18px 0 8px; text-align: left; }
+.dv-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 12px; }
+.dv-nav .text-btn { font-size: 14px; }
 .dy-chip.ai { background: var(--tint); color: var(--brand); }
 .dy-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .dy-ai { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 10px 14px; margin-bottom: 10px; }
