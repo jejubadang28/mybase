@@ -235,16 +235,16 @@ public class AlarmEditActivity extends Activity {
         }
         kc.addView(Ui.wrapRows(this, sk, 1), Ui.full(this, 8));
 
-        LinearLayout tc = section("울려 보기");
-        tc.addView(Ui.text(this, "지금 고친 설정 그대로 울려요. 저장하지 않아도 돼요. 시험이라 '일어났어요' 기록, 다시 울림 횟수, 다시 잠들기 막기는 건드리지 않아요.", 12, Ui.GREY, false), Ui.full(this, 4));
-        LinearLayout tr = Ui.row(this);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        half2.leftMargin = Ui.dp(this, 8);
-        tr.addView(Ui.ghost(this, "지금", Ui.NAVY, Ui.LINE, v -> testRing(0)), half);
-        tr.addView(Ui.button(this, "1분 뒤", Ui.NAVY, 0xFFFFFFFF, v -> testRing(60)), half2);
-        tc.addView(tr, Ui.full(this, 10));
-        tc.addView(Ui.text(this, "'1분 뒤'를 누르고 화면을 꺼 두면, 잠긴 화면에서도 진짜처럼 뜨는지 볼 수 있어요.", 12, Ui.GREY, false), Ui.full(this, 8));
+        LinearLayout testBox = section("울려 보기");
+        testBox.addView(Ui.text(this, "지금 고친 설정 그대로 울려요. 저장하지 않아도 돼요. 시험이라 '일어났어요' 기록, 다시 울림 횟수, 다시 잠들기 막기는 건드리지 않아요.", 12, Ui.GREY, false), Ui.full(this, 4));
+        LinearLayout testRow = Ui.row(this);
+        LinearLayout.LayoutParams testL = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams testR = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        testR.leftMargin = Ui.dp(this, 8);
+        testRow.addView(Ui.ghost(this, "지금", Ui.NAVY, Ui.LINE, v -> testRing(0)), testL);
+        testRow.addView(Ui.button(this, "1분 뒤", Ui.NAVY, 0xFFFFFFFF, v -> testRing(60)), testR);
+        testBox.addView(testRow, Ui.full(this, 10));
+        testBox.addView(Ui.text(this, "'1분 뒤'를 누르고 화면을 꺼 두면, 잠긴 화면에서도 진짜처럼 뜨는지 볼 수 있어요.", 12, Ui.GREY, false), Ui.full(this, 8));
 
         if (a.id != 0) {
             box.addView(Ui.ghost(this, "이 알람 지우기", Ui.RED, Ui.LINE, v -> new AlertDialog.Builder(this)
