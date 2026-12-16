@@ -114,7 +114,7 @@ public class AlarmEditActivity extends Activity {
                 from[i] = Ui.chip(this, Alarms.hm(m), firstMission() == m, v -> { a.missionFrom = m; draw(); });
             }
             tc.addView(Ui.wrapRows(this, from, 4), Ui.full(this, 6));
-            toggle(tc, "일어나면 그날 남은 시각은 건너뛰기", a.stopRest, (b, on) -> a.stopRest = on);
+            toggle(tc, "none".equals(a.mission) ? "일어나면 그날 남은 시각은 건너뛰기" : "미션을 풀면 그날 남은 시각은 건너뛰기", a.stopRest, (b, on) -> a.stopRest = on);
         }
 
         // 반복

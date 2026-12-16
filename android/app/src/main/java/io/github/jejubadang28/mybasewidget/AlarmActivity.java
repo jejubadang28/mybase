@@ -639,7 +639,7 @@ public class AlarmActivity extends Activity {
         AlarmService.send(this, AlarmService.ACTION_STOP);
         if (Alarms.isTest(mode)) Toast.makeText(this, "울려 보기 끝 · 진짜 알람 기록은 그대로예요", Toast.LENGTH_LONG).show();
         else if (a.wake) Alarms.addPending(this, a.id, "check", min, System.currentTimeMillis() + 5 * 60000L);
-        else if (a.stopRest) Alarms.markUp(this, a.id);
+        else if (a.stopsRest(min)) Alarms.markUp(this, a.id);
         Render.updateAll(this);
         showAfter();
     }
@@ -680,6 +680,10 @@ public class AlarmActivity extends Activity {
                 finish();
             }), Ui.full(this, 14));
             box.addView(Ui.ghost(this, "닫기", Ui.GREY, Ui.LINE, v -> finish()), Ui.full(this, 8));
+        }
+        int nextMission = a.stopRest && !a.stopsRest(min) ? a.missionAfter(min) : -1;
+        if (nextMission >= 0 && !Alarms.isTest(mode)) {
+            box.addView(Ui.text(this, Alarms.hm(nextMission) + " 미션 알람은 그대로 울려요. 미션을 풀면 그날 남은 알람이 조용해져요.", 14, Ui.GREY, false), Ui.full(this, 12));
         }
         if (a.wake) {
             LinearLayout n = Ui.card(this, Ui.NIGHT);
@@ -739,7 +743,7 @@ public class AlarmActivity extends Activity {
         final Button b = Ui.button(this, "깨어 있어요 · 1:00", Ui.YELLOW, Ui.NIGHT, v -> {
             h.removeCallbacksAndMessages(null);
             AlarmService.send(this, AlarmService.ACTION_STOP);
-            if (a.stopRest) Alarms.markUp(this, a.id);
+            if (a.stopsRest(min)) Alarms.markUp(this, a.id);
             Alarms.clearPending(this, a.id);
             Alarms.schedule(this);
             Render.updateAll(this);

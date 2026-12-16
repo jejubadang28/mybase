@@ -107,6 +107,19 @@ final class Alarms {
         boolean needsMission(int minute) {
             return !"none".equals(mission) && minute >= missionFrom;
         }
+
+        /** 이 시각을 끄고 깨어 있으면 '일어났어요'로 쳐서 그날 남은 시각을 건너뛸지.
+         *  미션이 있는 묶음은 미션 시각(missionFrom) 뒤의 알람을 끈 때만이에요 — 미션 전 알람(예: 5:30)을 끄면 미션 알람(6:00)은 그대로 울려요. */
+        boolean stopsRest(int minute) {
+            return stopRest && ("none".equals(mission) || minute >= missionFrom);
+        }
+
+        /** minute 뒤로 처음 미션이 걸리는 시각(분). 없으면 -1. */
+        int missionAfter(int minute) {
+            if ("none".equals(mission)) return -1;
+            for (int m : times) if (m > minute && m >= missionFrom) return m;
+            return -1;
+        }
     }
 
     // ---------- 저장 ----------
