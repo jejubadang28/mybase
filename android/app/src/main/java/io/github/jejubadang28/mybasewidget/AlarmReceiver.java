@@ -26,6 +26,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         Alarms.clearPending(c, id);
         Alarms.Alarm al = Alarms.get(c, id);
         boolean ring = al != null && (al.on || !"ring".equals(mode));
+        if (ring && !Alarms.isTest(mode) && Alarms.sleptToday(c, id)) ring = false;   // 오늘은 그냥 잘래요
         if (ring && "ring".equals(mode)) {
             if (al.stopRest && Alarms.upToday(c, id)) ring = false;
             else if ("diary".equals(al.skip) && Plan.diaryWritten(c, diaryDate())) ring = false;

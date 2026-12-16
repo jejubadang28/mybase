@@ -28,6 +28,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -210,7 +211,131 @@ public class AlarmActivity extends Activity {
             String nx = nextInGroup();
             if (!nx.isEmpty()) center(nx, 13, Ui.SUB, false);
         }
+        if (canSleep()) addSleepButton();
         center("잠금 화면 위에 떠요. 1시간이 지나면 저절로 꺼져요.", 12, 0xFF8FA3BF, false);
+    }
+
+    // ---------- 오늘은 그냥 잘래요 (3초 꾹 눌러야 해요) ----------
+
+    private static final long SLEEP_HOLD = 3000L;
+    private static final String SLEEP_LABEL = "오늘은 그냥 잘래요 · 3초 꾹";
+
+    /** 기상 알람(묶음이거나 미션이 있는 것)에만. 다이어리처럼 쓰기 화면이 뜨는 알람은 빼요. */
+    private boolean canSleep() {
+        return !"diary".equals(a.after) && (a.times.length > 1 || a.needsMission(min));
+    }
+
+    private void addSleepButton() {
+        final FrameLayout f = new FrameLayout(this);
+        f.setBackground(Ui.outline(this, 0x00000000, 0x59FFFFFF, 1, 24));
+        f.setClipToOutline(true);
+        final View fill = new View(this);
+        fill.setBackgroundColor(0x38FFFFFF);
+        f.addView(fill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
+        final TextView label = Ui.text(this, SLEEP_LABEL, 15, 0xFFFFFFFF, false);
+        label.setGravity(Gravity.CENTER);
+        f.addView(label, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        f.setContentDescription("오늘은 그냥 잘래요. 3초 동안 누르고 있으면 오늘 남은 기상 알람이 꺼져요");
+        final long[] start = {0};
+        final Runnable reset = () -> {
+            start[0] = 0;
+            fill.getLayoutParams().width = 0;
+            fill.requestLayout();
+            label.setText(SLEEP_LABEL);
+        };
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (start[0] == 0) return;
+                long el = System.currentTimeMillis() - start[0];
+                float p = Math.min(1f, el / (float) SLEEP_HOLD);
+                fill.getLayoutParams().width = Math.round(f.getWidth() * p);
+                fill.requestLayout();
+                if (p >= 1f) {
+                    start[0] = 0;
+                    sleepIn();
+                    return;
+                }
+                label.setText("손을 떼지 마세요 · " + ((SLEEP_HOLD - el + 999) / 1000) + "초");
+                h.postDelayed(this, 40);
+            }
+        };
+        f.setOnTouchListener((v, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                start[0] = System.currentTimeMillis();
+                h.removeCallbacks(tick);
+                h.post(tick);
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                if (start[0] != 0) {
+                    h.removeCallbacks(tick);
+                    reset.run();
+                }
+            }
+            return true;
+        });
+        LinearLayout.LayoutParams lp = Ui.full(this, 14);
+        lp.height = Ui.dp(this, 48);
+        box.addView(f, lp);
+    }
+
+    private void sleepIn() {
+        inMission = false;
+        ringing = false;
+        h.removeCallbacksAndMessages(null);
+        stopSensors();
+        AlarmService.send(this, AlarmService.ACTION_STOP);
+        boolean test = Alarms.isTest(mode);
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int nowMin = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        List<Integer> rest = new ArrayList<>();
+        for (int m : a.times) if (m > nowMin) rest.add(m);
+        Alarms.clearPending(this, a.id);
+        if (!test) Alarms.sleepToday(this, a.id);
+        Alarms.schedule(this);
+        Render.updateAll(this);
+        showSlept(rest, test);
+    }
+
+    private void showSlept(List<Integer> rest, boolean test) {
+        dark();
+        box.addView(new View(this), new LinearLayout.LayoutParams(1, Ui.dp(this, 70)));
+        center("☾", 56, Ui.YELLOW, false);
+        center("알았어요, 푹 자요", 28, 0xFFFFFFFF, true).setPadding(0, Ui.dp(this, 8), 0, 0);
+        center("소리가 꺼졌어요", 15, Ui.SUB, false);
+        LinearLayout g = glass();
+        ((LinearLayout.LayoutParams) g.getLayoutParams()).topMargin = Ui.dp(this, 28);
+        if (test) {
+            g.addView(Ui.text(this, "울려 보기라서 진짜 알람은 그대로예요.", 15, 0xFFFFFFFF, false));
+        } else {
+            if (rest.isEmpty()) {
+                g.addView(Ui.text(this, "오늘 남은 기상 알람은 없어요.", 15, 0xFFFFFFFF, false));
+            } else {
+                g.addView(Ui.text(this, "오늘 남은 기상 알람 " + rest.size() + "개를 껐어요", 15, 0xFFFFFFFF, false));
+                StringBuilder sb = new StringBuilder();
+                for (int m : rest) sb.append(sb.length() == 0 ? "" : " · ").append(Alarms.hm(m));
+                g.addView(Ui.text(this, sb.toString(), 13, Ui.SUB, false), Ui.full(this, 4));
+            }
+            String nx = Alarms.nextWakeLine(this);
+            if (!nx.isEmpty()) {
+                g.addView(Ui.text(this, "다음 기상 알람", 13, Ui.SUB, false), Ui.full(this, 14));
+                g.addView(Ui.text(this, nx, 16, Ui.YELLOW, true), Ui.full(this, 2));
+            }
+            if (study()) g.addView(Ui.text(this, "오늘 아침 읽기는 저녁에 해도 이번 주 칸이 채워져요.", 13, Ui.SUB, false), Ui.full(this, 12));
+        }
+        box.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        if (!test && !rest.isEmpty()) {
+            box.addView(Ui.ghost(this, "잘못 눌렀어요 · 되돌리기", 0xFFFFFFFF, 0x59FFFFFF, v -> {
+                Alarms.unsleep(this, a.id);
+                Alarms.schedule(this);
+                Render.updateAll(this);
+                String n2 = Alarms.nextWakeLine(this);
+                Toast.makeText(this, "남은 알람을 다시 켰어요" + (n2.isEmpty() ? "" : " · 다음 " + n2), Toast.LENGTH_LONG).show();
+                finish();
+            }), Ui.full(this, 24));
+        }
+        box.addView(Ui.ghost(this, "닫기", Ui.SUB, 0x00000000, v -> finish()), Ui.full(this, 8));
     }
 
     private String nextInGroup() {

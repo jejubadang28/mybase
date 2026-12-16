@@ -263,6 +263,31 @@ final class Alarms {
         return Data.today().equals(Data.prefs(c).getString("up_" + id, ""));
     }
 
+    /** 오늘은 그냥 잘래요: 미션·일어났어요와 상관없이 그 알람의 오늘 남은 시각을 모두 건너뛰어요. */
+    static void sleepToday(Context c, int id) {
+        Data.prefs(c).edit().putString("sleep_" + id, Data.today()).commit();
+    }
+
+    static void unsleep(Context c, int id) {
+        Data.prefs(c).edit().remove("sleep_" + id).commit();
+    }
+
+    static boolean sleptToday(Context c, int id) {
+        return Data.today().equals(Data.prefs(c).getString("sleep_" + id, ""));
+    }
+
+    /** 오늘 남은 시각을 건너뛰는 알람이면 내일부터 찾아요(그냥 잘래요, 또는 일어났어요 + 남은 시각 건너뛰기). */
+    private static long nextFor(Context c, Alarm a, long from) {
+        long t = nextOf(a, from);
+        if (t <= 0 || !(sleptToday(c, a.id) || (a.stopRest && upToday(c, a.id)))) return t;
+        Calendar end = Calendar.getInstance();
+        end.set(Calendar.HOUR_OF_DAY, 23);
+        end.set(Calendar.MINUTE, 59);
+        end.set(Calendar.SECOND, 59);
+        end.set(Calendar.MILLISECOND, 999);
+        return t <= end.getTimeInMillis() ? nextOf(a, end.getTimeInMillis()) : t;
+    }
+
     static int snoozesLeft(Context c, Alarm a) {
         String v = Data.prefs(c).getString("snz_" + a.id, "");
         int used = v.startsWith(Data.today() + ":") ? parse(v.substring(11), 0) : 0;
@@ -356,7 +381,7 @@ final class Alarms {
     static Next next(Context c, long from) {
         Next best = new Next();
         for (Alarm a : load(c)) {
-            long t = nextOf(a, from);
+            long t = nextFor(c, a, from);
             if (t > 0 && (best.at < 0 || t < best.at)) {
                 best.at = t;
                 best.id = a.id;
@@ -407,6 +432,28 @@ final class Alarms {
         }
         if (!exact) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, n.at, pi);
         ed.putLong("nextAt", n.at).putInt("nextId", n.id).putString("nextMode", n.mode).putBoolean("exactOk", exact).apply();
+    }
+
+    /** 다음 기상 알람(다이어리처럼 쓰기 화면이 뜨는 알람은 빼고) 한 줄: "토요일 06:00 주말 기상" (없으면 빈 글자) */
+    static String nextWakeLine(Context c) {
+        long now = System.currentTimeMillis(), best = -1;
+        Alarm pick = null;
+        for (Alarm a : load(c)) {
+            if ("diary".equals(a.after)) continue;
+            long t = nextFor(c, a, now);
+            if (t > 0 && (best < 0 || t < best)) {
+                best = t;
+                pick = a;
+            }
+        }
+        if (pick == null) return "";
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(best);
+        Calendar today = Calendar.getInstance();
+        Calendar tomorrow = Calendar.getInstance();
+        tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+        String day = ymd(cal).equals(ymd(today)) ? "오늘 " : ymd(cal).equals(ymd(tomorrow)) ? "내일 " : DAY_NAMES[dayIndex(cal)] + "요일 ";
+        return day + hm(cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)) + " " + pick.title();
     }
 
     /** '다음 알람' 한 줄: "06:00 기상 묶음" (없으면 빈 글자) */
