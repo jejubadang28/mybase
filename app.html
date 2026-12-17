@@ -167,7 +167,18 @@
       <p class="muted" id="rd-sub"></p>
     </div>
 
-    <div id="rd-stage-read">
+    <div id="rd-stage-check" hidden>
+      <div class="dots" id="ck-dots" role="img"></div>
+      <div class="qstage" id="ck-q" aria-live="polite"></div>
+      <div id="ck-sum" hidden></div>
+      <div class="center-actions">
+        <button class="btn primary lg" type="button" id="ck-next" hidden>다음</button>
+        <button class="btn primary lg" type="button" id="ck-read" hidden>글 읽기</button>
+        <button class="text-btn" type="button" id="ck-skip">체크 건너뛰고 바로 읽기</button>
+      </div>
+    </div>
+
+    <div id="rd-stage-read" hidden>
       <details class="words" id="rd-words">
         <summary><span id="rd-words-sum">오늘의 단어</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <div class="gloss-grid" id="rd-gloss"></div>
@@ -177,7 +188,7 @@
         <button type="button" data-lang="both" aria-pressed="false">같이 보기</button>
         <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
       </div>
-      <div class="quiet-row tight"><button class="text-btn small" type="button" id="rd-hl">형광펜 끄기</button></div>
+      <div class="quiet-row tight"><button class="text-btn small" type="button" id="rd-ck" hidden>단어 체크</button><button class="text-btn small" type="button" id="rd-hl">형광펜 끄기</button></div>
       <div id="rd-articles"></div>
       <div class="center-actions"><button class="btn primary lg" type="button" id="rd-go-quiz">문제 풀기</button></div>
     </div>

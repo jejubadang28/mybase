@@ -1294,3 +1294,20 @@ body { overflow-x: clip; }
 .uw-no { color: var(--danger-ink); border-color: var(--danger); }
 .uw-fin { margin-top: 24px; font-size: 18px; font-weight: 600; }
 
+/* 단어 체크 (아침 읽기 앞) */
+.ck-item { gap: 8px; }
+.ck-word { font-size: 34px; font-weight: 700; line-height: 1.2; margin: 2px 0 6px; font-family: var(--font-num); color: var(--ink); overflow-wrap: anywhere; }
+.qitem h2.ck-ask { font-size: 15px; font-weight: 400; color: var(--ink2); }
+.ck-fb { width: 100%; margin-top: 8px; padding: 14px 16px; border-radius: 14px; text-align: left; }
+.ck-fb.pass { background: var(--soft); }
+.ck-fb.learn { border: 1px solid var(--line); }
+.ck-fb b { display: block; font-size: 15px; }
+.ck-fb p { margin-top: 4px; font-size: 14px; line-height: 1.6; }
+.ck-fb .ck-sub { color: var(--muted); font-size: 13px; }
+.ck-head { padding-top: 16px; }
+.ck-head h2 { font-size: 22px; margin-top: 4px; }
+.ck-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-top: 16px; }
+.ck-card h3 { font-size: 13px; font-weight: 400; color: var(--muted); margin-bottom: 8px; }
+.ck-card .chips + h3 { margin-top: 16px; }
+.ck-none { font-size: 14px; color: var(--faint); }
+.ck-hint { text-align: center; margin-top: 12px; }

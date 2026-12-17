@@ -1759,7 +1759,7 @@
     if (!store.marks || typeof store.marks !== 'object') { if (!create) return null; store.marks = {}; }
     var m = store.marks[date];
     if (!m && create) m = store.marks[date] = {};
-    if (m) ['quiz', 'keyq', 'recall', 'gloss', 'book'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
+    if (m) ['quiz', 'keyq', 'recall', 'gloss', 'book', 'check'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
     if (m && !Array.isArray(m.unknown)) m.unknown = [];
     return m || null;
   }
@@ -2206,8 +2206,150 @@
   }
   var rdSteps = [], rdIdx = 0;
   function rdStage(name) {
-    ['read', 'quiz', 'done'].forEach(function (n) { $('rd-stage-' + n).hidden = n !== name; });
+    ['check', 'read', 'quiz', 'done'].forEach(function (n) { $('rd-stage-' + n).hidden = n !== name; });
     if (name !== 'read') hideWord();
+    rdHead(name);
+    if (name === 'read') ckLabel();
+  }
+  function rdHead(stage) {
+    var r = ck.r || (tally && tally.entry); if (!r) return;
+    var isCk = stage === 'check';
+    $('rd-date').textContent = dayLabel(parseYmd(r.date)) + (isCk ? ' · 아침 읽기' : '');
+    $('rd-h').textContent = isCk ? '단어 체크' : '아침 읽기';
+    $('rd-sub').textContent = isCk ? '오늘 배울 단어 가운데 이미 아는 건 패스해요 · 약 1분' : r.articles.length + '편, 약 ' + r.wordCount + '단어, 약 ' + readMinutes(r) + '분';
+    var v = document.querySelector('[data-view="read"]'), pn = document.querySelector('[data-page-name]');
+    if (v && !v.hidden && location.hash === '#read-' + r.date) {
+      if (pn) pn.textContent = $('rd-h').textContent;
+      document.title = $('rd-h').textContent + ' · MY BASE';
+    }
+  }
+
+  /* ----- 단어 체크: 글 읽기 전에, 오늘 배울 단어 가운데 이미 아는 걸 걸러요(약 1분).
+     기록은 marks[날짜].check[단어] = { status: 'pass' | 'learn', picked } 로 드라이브 readmarks 에 같이 올라가요.
+     다음 날 아침 작업이 pass 는 단어장에서 빼고(다시 안 나와요), learn 인 '내일 배울 후보'는 먼저 배워요.
+     건너뛰면 marks[날짜].checkSkip = true (다음에 열 때 바로 글로). ----- */
+  var ck = { r: null, items: [], idx: 0 };
+  function ckItems(r) {
+    var seen = {};
+    return (Array.isArray(r.check) ? r.check : []).filter(function (c) {
+      if (!c || typeof c.word !== 'string' || !c.word.trim() || !Array.isArray(c.choices) || c.choices.length < 2 || c.choices.indexOf(c.answer) === -1) return false;
+      var k = c.word.trim().toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true;
+    });
+  }
+  function ckMark(create) { var m = ck.r && marksFor(ck.r.date, create); return (m && m.check) || {}; }
+  function ckStatus(c) { var x = ckMark(false)[c.word]; return x && x.status; }
+  function ckAllDone() { return ck.items.length > 0 && ck.items.every(function (c) { return !!ckStatus(c); }); }
+  function ckLabel() {
+    var b = $('rd-ck'); if (!b) return;
+    b.hidden = !ck.items.length; if (b.hidden) return;
+    var n = ck.items.filter(function (c) { return ckStatus(c); }).length;
+    b.textContent = n === ck.items.length ? '단어 체크 결과' : '단어 체크 ' + n + '/' + ck.items.length;
+  }
+  function ckDots() {
+    var box = $('ck-dots'); box.textContent = '';
+    ck.items.forEach(function (c, i) { box.appendChild(el('i', i === ck.idx ? 'cur' : ckStatus(c) ? 'done' : '')); });
+    box.setAttribute('aria-label', (ck.idx + 1) + ' / ' + ck.items.length + '번째 단어');
+  }
+  function ckNextLabel() {
+    var nx = $('ck-next'), c = ck.items[ck.idx];
+    nx.hidden = !ckStatus(c);
+    var rest = ck.items.some(function (x, k) { return k !== ck.idx && !ckStatus(x); });
+    nx.textContent = rest ? '다음' : '결과 보기';
+  }
+  function ckShow(i) {
+    ck.idx = i;
+    var c = ck.items[i], q = $('ck-q');
+    q.hidden = false; $('ck-dots').hidden = false; $('ck-sum').hidden = true; $('ck-read').hidden = true; $('ck-skip').hidden = false;
+    q.textContent = '';
+    var node = el('div', 'qitem ck-item');
+    if (c.tag) node.appendChild(el('p', 'qkind', c.tag));
+    var w = el('p', 'ck-word', c.word); w.setAttribute('lang', 'en'); node.appendChild(w);
+    node.appendChild(el('h2', 'ck-ask', '이 단어의 뜻은?'));
+    var wrap = el('div', 'opts'), btns = [], fb = el('div');
+    var idk = el('button', 'idk', '몰라요'); idk.type = 'button';
+    function reveal(picked, status) {
+      btns.forEach(function (b) {
+        b.disabled = true;
+        if (b.textContent === c.answer) b.classList.add('right');
+        if (status === 'learn' && picked && b.textContent === picked) b.classList.add('wrong');
+      });
+      idk.disabled = true; if (status === 'learn' && !picked) idk.classList.add('picked');
+      fb.textContent = '';
+      var box = el('div', 'ck-fb ' + status);
+      if (status === 'pass') {
+        box.appendChild(el('b', '', '알고 있네요 · 패스'));
+        box.appendChild(el('p', 'ck-sub', '내일부터 이 단어는 글과 문제에 안 나와요.'));
+      } else {
+        box.appendChild(el('b', '', '같이 배워요'));
+        if (c.parts) { var pp = el('p', '', c.parts); box.appendChild(pp); }
+        else if (c.ko) box.appendChild(el('p', '', c.ko));
+        if (c.note) box.appendChild(el('p', 'ck-sub', c.note));
+        box.appendChild(el('p', 'ck-sub', c.tag === '내일 배울 후보' ? '내일 새 단어로 먼저 배워요.' : '오늘 글에서 같이 봐요.'));
+      }
+      fb.appendChild(box);
+    }
+    function pick(choice) {
+      var st = choice === c.answer ? 'pass' : 'learn';
+      ckMark(true)[c.word] = { status: st, picked: choice };
+      saveMark(ck.r.date);
+      reveal(choice, st); ckDots(); ckNextLabel();
+      $('ck-next').focus({ preventScroll: true });
+      $('ck-next').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+    }
+    shuffle(c.choices).forEach(function (o) {
+      var b = el('button', '', o); b.type = 'button';
+      b.addEventListener('click', function () { pick(o); });
+      wrap.appendChild(b); btns.push(b);
+    });
+    idk.addEventListener('click', function () { pick(null); });
+    wrap.appendChild(idk);
+    node.appendChild(wrap); node.appendChild(fb);
+    var saved = ckMark(false)[c.word];
+    if (saved && saved.status) reveal(saved.picked, saved.status);
+    q.appendChild(node);
+    ckDots(); ckNextLabel();
+  }
+  function ckNext() {
+    var n = ck.items.length;
+    for (var k = 1; k <= n; k++) { var j = (ck.idx + k) % n; if (!ckStatus(ck.items[j])) { ckShow(j); return; } }
+    ckSummary();
+  }
+  function ckSummary() {
+    $('ck-q').hidden = true; $('ck-dots').hidden = true; $('ck-next').hidden = true; $('ck-skip').hidden = true; $('ck-read').hidden = false;
+    var s = $('ck-sum'); s.hidden = false; s.textContent = '';
+    var pass = ck.items.filter(function (c) { return ckStatus(c) === 'pass'; });
+    var learn = ck.items.filter(function (c) { return ckStatus(c) === 'learn'; });
+    var head = el('div', 'done-head ck-head');
+    var ic = el('span', 'done-ic'); ic.setAttribute('aria-hidden', 'true'); ic.appendChild(svgIcon(['M5 12.5l4.5 4.5L19 7.5'])); head.appendChild(ic);
+    head.appendChild(el('h2', '', '체크 끝'));
+    head.appendChild(el('p', 'muted', ck.items.length + '개 가운데 패스 ' + pass.length + ' · 배울 단어 ' + learn.length));
+    s.appendChild(head);
+    var card = el('div', 'ck-card');
+    [['pass', '패스 — 내일부터 안 나와요', pass, '배울 단어로 옮기기'], ['learn', '배울 단어', learn, '패스로 옮기기']].forEach(function (g) {
+      card.appendChild(el('h3', '', g[1]));
+      var row = el('div', 'chips');
+      if (!g[2].length) row.appendChild(el('span', 'ck-none', '없어요'));
+      g[2].forEach(function (c) {
+        var b = el('button', 'chip-btn ck-chip ' + g[0], c.word); b.type = 'button'; b.setAttribute('lang', 'en');
+        b.setAttribute('aria-label', c.word + ', ' + g[3]);
+        b.addEventListener('click', function () {
+          var x = ckMark(true)[c.word] || {};
+          ckMark(true)[c.word] = { status: x.status === 'pass' ? 'learn' : 'pass', picked: x.picked === undefined ? null : x.picked, moved: true };
+          saveMark(ck.r.date); ckSummary();
+          var again = document.querySelector('#ck-sum .ck-chip[aria-label^="' + c.word.replace(/"/g, '') + ',"]'); if (again) again.focus({ preventScroll: true });
+        });
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+    });
+    s.appendChild(card);
+    s.appendChild(el('p', 'hint ck-hint', '잘못 눌렀으면 단어를 눌러 옮길 수 있어요.'));
+  }
+  function ckOpen() {
+    rdStage('check');
+    if (ckAllDone()) { ckSummary(); return; }
+    var f = 0; for (var k = 0; k < ck.items.length; k++) if (!ckStatus(ck.items[k])) { f = k; break; }
+    ckShow(f);
   }
   function rdDots() {
     var box = $('rd-dots'); box.textContent = '';
@@ -2249,6 +2391,7 @@
     if (!R) return false;
     var r = findReading(key); if (!r) return false;
     hideWord();
+    ck.r = r; ck.items = ckItems(r); ck.idx = 0;
     $('rd-date').textContent = dayLabel(parseYmd(r.date));
     $('rd-h').textContent = '아침 읽기';
     $('rd-sub').textContent = r.articles.length + '편, 약 ' + r.wordCount + '단어, 약 ' + readMinutes(r) + '분';
@@ -2348,6 +2491,7 @@
     $('rd-go-quiz').hidden = !rdSteps.length;
     var allDone = rdSteps.length && rdSteps.every(function (st) { return st.answered; });
     if (allDone) { updateTally(); $('rd-result').textContent = resultText(r) || ''; rdStage('done'); }
+    else if (ck.items.length && !mk.checkSkip && !ckAllDone() && !rdSteps.some(function (st) { return st.answered; })) ckOpen();
     else rdStage('read');
     return true;
   }
@@ -2361,6 +2505,13 @@
     $('rd-back-read').addEventListener('click', function () { rdStage('read'); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
     $('rd-reread').addEventListener('click', function () { rdStage('read'); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
     $('rd-review').addEventListener('click', function () { if (tally) tally.reviewing = true; rdStage('quiz'); rdShow(0); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
+    $('ck-next').addEventListener('click', function () { ckNext(); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
+    $('ck-read').addEventListener('click', function () { rdStage('read'); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
+    $('ck-skip').addEventListener('click', function () {
+      if (ck.r && !ckAllDone()) { var m = marksFor(ck.r.date, true); m.checkSkip = true; saveMark(ck.r.date); }
+      rdStage('read'); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+    });
+    $('rd-ck').addEventListener('click', function () { ckOpen(); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
   }
   if (wordCard) {
     $('wc-close').addEventListener('click', hideWord);
