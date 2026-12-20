@@ -115,8 +115,8 @@ public class DiaryActivity extends Activity {
                 int q = r * 2 + cq;
                 LinearLayout qb = Ui.col(this);
                 qb.setBackground(Ui.round(this, QUAD_BG[q], 14));
-                int pad = Ui.dp(this, 5);
-                qb.setPadding(pad, Ui.dp(this, 7), pad, pad);
+                int qp = Ui.dp(this, 5);
+                qb.setPadding(qp, Ui.dp(this, 7), qp, qp);
                 TextView qn = Ui.text(this, QUAD_NAME[q], 11, 0xFF6B6880, false);
                 qn.setGravity(Gravity.CENTER);
                 qb.addView(qn, Ui.full(this, 0));
