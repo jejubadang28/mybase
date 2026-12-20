@@ -11,7 +11,10 @@ import android.os.Looper;
 import android.speech.RecognizerIntent;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -39,7 +42,15 @@ import java.util.Locale;
  * 기분 · 오늘 있었던 일 · (MB 일정/공부 한 줄 넣기, 말로 쓰기) · 먹은 것. 저장하면 MY BASE 다이어리의 그날 일기로 들어가요.
  */
 public class DiaryActivity extends Activity {
-    static final String[][] MOODS = {{"great", "😄", "아주 좋아요"}, {"good", "🙂", "좋아요"}, {"soso", "😐", "그저 그래요"}, {"down", "😕", "별로예요"}, {"sad", "😢", "힘들어요"}};
+    // 기분: 무드 미터처럼 '기운(높음·낮음) × 기분(좋음·불편함)' 네 칸에 넷씩. 넷째 값은 칸 번호(0 왼쪽 위부터).
+    // 키·글자는 사이트 script.js 의 MOOD_QUADS 와 같아요. 예전 다섯 키(great·good·soso·down·sad)는 그대로.
+    static final String[][] MOODS = {
+            {"anxious", "😰", "불안해요", "0"}, {"annoyed", "😤", "짜증 나요", "0"}, {"angry", "😠", "화나요", "0"}, {"stressed", "🤯", "스트레스", "0"},
+            {"great", "😄", "아주 좋아요", "1"}, {"excited", "🤩", "신나요", "1"}, {"proud", "😎", "뿌듯해요", "1"}, {"flutter", "🥰", "설레요", "1"},
+            {"soso", "😐", "그저 그래요", "2"}, {"tired", "🥱", "피곤해요", "2"}, {"down", "😕", "별로예요", "2"}, {"sad", "😢", "힘들어요", "2"},
+            {"good", "🙂", "좋아요", "3"}, {"calm", "😌", "편안해요", "3"}, {"grateful", "🤗", "고마워요", "3"}, {"relieved", "😮\u200d💨", "후련해요", "3"}};
+    static final String[] QUAD_NAME = {"날카로운 기분", "신나는 기분", "가라앉은 기분", "편안한 기분"};
+    static final int[] QUAD_BG = {0xFFFDECEC, 0xFFFFF4D6, 0xFFE8EFFC, 0xFFE5F5EA};
     static final String[][] MEALS = {{"b", "아침"}, {"l", "점심"}, {"d", "저녁"}, {"e", "기타"}};
     private static final int BG = 0xFF1C1B2E, ACCENT = 0xFF4A3F8C, LAV = 0xFFB9AEF5, SUBTLE = 0xFFB8B5D6;
 
@@ -97,23 +108,34 @@ public class DiaryActivity extends Activity {
         LinearLayout card = Ui.card(this, 0xFFFFFFFF);
         box.addView(card, Ui.full(this, 12));
         card.addView(Ui.text(this, "오늘 기분", 13, ACCENT, true));
-        LinearLayout mr = Ui.row(this);
-        for (int i = 0; i < MOODS.length; i++) {
-            final String key = MOODS[i][0];
-            TextView b = Ui.text(this, MOODS[i][1], 24, 0xFF000000, false);
-            b.setGravity(Gravity.CENTER);
-            b.setMinHeight(Ui.dp(this, 52));
-            b.setContentDescription(MOODS[i][2]);
-            b.setClickable(true);
-            b.setOnClickListener(v -> {
-                mood = key.equals(mood) ? "" : key;
-                paintMoods();
-                noVibrate();
-            });
-            moodBtns.add(b);
-            mr.addView(b, Ui.weight(this, 1, i == 0 ? 0 : 6));
+        LinearLayout grid = Ui.col(this);
+        for (int r = 0; r < 2; r++) {
+            LinearLayout qr = Ui.row(this);
+            for (int cq = 0; cq < 2; cq++) {
+                int q = r * 2 + cq;
+                LinearLayout qb = Ui.col(this);
+                qb.setBackground(Ui.round(this, QUAD_BG[q], 14));
+                int pad = Ui.dp(this, 5);
+                qb.setPadding(pad, Ui.dp(this, 7), pad, pad);
+                TextView qn = Ui.text(this, QUAD_NAME[q], 11, 0xFF6B6880, false);
+                qn.setGravity(Gravity.CENTER);
+                qb.addView(qn, Ui.full(this, 0));
+                LinearLayout line = null;
+                int n = 0;
+                for (int i = 0; i < MOODS.length; i++) {
+                    if (!MOODS[i][3].equals(String.valueOf(q))) continue;
+                    if (n % 2 == 0) {
+                        line = Ui.row(this);
+                        qb.addView(line, Ui.full(this, 4));
+                    }
+                    line.addView(moodBtn(i), Ui.weight(this, 1, n % 2 == 0 ? 0 : 4));
+                    n++;
+                }
+                qr.addView(qb, Ui.weight(this, 1, cq == 0 ? 0 : 8));
+            }
+            grid.addView(qr, Ui.full(this, r == 0 ? 0 : 8));
         }
-        card.addView(mr, Ui.full(this, 8));
+        card.addView(grid, Ui.full(this, 8));
         paintMoods();
 
         TextView lbl = Ui.text(this, "오늘 있었던 일", 13, ACCENT, true);
@@ -217,10 +239,31 @@ public class DiaryActivity extends Activity {
         return t;
     }
 
+    /** 기분 단추 하나: 위에 그림 글자, 아래에 작은 이름. MOODS 차례대로 만들어야 paintMoods 와 맞아요. */
+    private TextView moodBtn(int i) {
+        final String key = MOODS[i][0];
+        String emo = MOODS[i][1];
+        SpannableStringBuilder sb = new SpannableStringBuilder(emo + "\n" + MOODS[i][2]);
+        sb.setSpan(new RelativeSizeSpan(0.5f), emo.length() + 1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView b = Ui.text(this, sb, 22, 0xFF2A2840, false);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(Ui.dp(this, 56));
+        b.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        b.setContentDescription(MOODS[i][2]);
+        b.setClickable(true);
+        b.setOnClickListener(v -> {
+            mood = key.equals(mood) ? "" : key;
+            paintMoods();
+            noVibrate();
+        });
+        moodBtns.add(b);
+        return b;
+    }
+
     private void paintMoods() {
         for (int i = 0; i < moodBtns.size(); i++) {
             boolean on = MOODS[i][0].equals(mood);
-            moodBtns.get(i).setBackground(on ? Ui.outline(this, 0xFFEFEDFA, ACCENT, 2, 14) : Ui.outline(this, 0xFFFFFFFF, 0xFFE0DEEE, 1, 14));
+            moodBtns.get(i).setBackground(on ? Ui.outline(this, 0xFFFFFFFF, ACCENT, 2, 12) : Ui.round(this, 0x00FFFFFF, 12));
         }
     }
 

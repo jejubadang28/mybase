@@ -2517,6 +2517,21 @@
     $('wc-close').addEventListener('click', hideWord);
     $('wc-save').addEventListener('click', saveUnknownWord);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideWord(); });
+    /* 단어 카드는 막지 않는 아래 카드(non-modal bottom sheet)라서, 카드 바깥을 누르면 닫히고
+       다른 단어를 누르면 그 단어로 바로 바뀌어요. 카드를 아래로 쓸어내려도 닫혀요. */
+    document.addEventListener('click', function (e) {
+      if (!wordCard.classList.contains('show')) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('.word-card, .w, .pw, .toast')) return;
+      hideWord();
+    });
+    var wcY = null, wcX = 0;
+    wordCard.addEventListener('touchstart', function (e) { if (e.touches.length === 1) { wcY = e.touches[0].clientY; wcX = e.touches[0].clientX; } }, { passive: true });
+    wordCard.addEventListener('touchend', function (e) {
+      if (wcY === null) return;
+      var t = e.changedTouches[0], dy = t.clientY - wcY, dx = Math.abs(t.clientX - wcX); wcY = null;
+      if (dy > 60 && dy > dx * 1.5) hideWord();
+    }, { passive: true });
   }
 
   /* =========================================================
@@ -3151,7 +3166,17 @@
      store.diary[날짜] = { text, mood, at, meals: { b: 아침, l: 점심, d: 저녁, e: 기타 }, ai: [{ t }] } — 먹은 것은 칸마다 경위 한 덩어리,
      ai 는 그날 AI 와 나눈 대화 요약(첫 줄이 제목). 다이어리는 모두 비공개(그 계정만 봐요).
      #diary = 한눈에 보기(달력 · 목록), #diary-YYYY-MM-DD = 그날 일기(일기 | 먹은 것 탭). */
-  var MOODS = [['great', '😄', '아주 좋아요'], ['good', '🙂', '좋아요'], ['soso', '😐', '그저 그래요'], ['down', '😕', '별로예요'], ['sad', '😢', '힘들어요']];
+  /* 기분: 예일대 감성지능센터 무드 미터(How We Feel 앱)처럼 '기운(높음·낮음) × 기분(좋음·불편함)' 네 칸에 넷씩.
+     칸 차례도 무드 미터와 같아요(위: 기운 높음, 오른쪽: 기분 좋음). 예전 다섯 키(great·good·soso·down·sad)는 그대로 써요.
+     위젯 앱 DiaryActivity.MOODS 와 키·글자를 맞춰 두세요. */
+  var MOOD_QUADS = [
+    ['red', '날카로운 기분', [['anxious', '😰', '불안해요'], ['annoyed', '😤', '짜증 나요'], ['angry', '😠', '화나요'], ['stressed', '🤯', '스트레스']]],
+    ['yellow', '신나는 기분', [['great', '😄', '아주 좋아요'], ['excited', '🤩', '신나요'], ['proud', '😎', '뿌듯해요'], ['flutter', '🥰', '설레요']]],
+    ['blue', '가라앉은 기분', [['soso', '😐', '그저 그래요'], ['tired', '🥱', '피곤해요'], ['down', '😕', '별로예요'], ['sad', '😢', '힘들어요']]],
+    ['green', '편안한 기분', [['good', '🙂', '좋아요'], ['calm', '😌', '편안해요'], ['grateful', '🤗', '고마워요'], ['relieved', '😮\u200d💨', '후련해요']]]
+  ];
+  var MOODS = [];
+  MOOD_QUADS.forEach(function (q) { q[2].forEach(function (m) { MOODS.push(m); }); });
   var MEALS = [['b', '아침'], ['l', '점심'], ['d', '저녁'], ['e', '기타']];
   var dyDate = ymd(new Date()), dyTimer = null, dyTab = 'write', dySel = ymd(new Date()), dyMonth = null;
   var dyMode = 'cal';
@@ -3293,16 +3318,25 @@
     dyAi = list.map(function (x) { return { t: x.t, open: list.length === 1 }; });
     renderAiList();
     var moods = $('dy-moods'); moods.textContent = '';
-    MOODS.forEach(function (m) {
-      var b = el('button', 'chip-btn dy-mood'); b.type = 'button';
-      b.appendChild(el('span', 'dy-emoji', m[1])); b.appendChild(el('span', 'dy-mood-l', m[2]));
-      b.setAttribute('aria-pressed', e && e.mood === m[0] ? 'true' : 'false');
-      b.addEventListener('click', function () {
-        var all = diaryAll(), cur = all[dyDate] || { text: '', mood: '' };
-        cur.mood = cur.mood === m[0] ? '' : m[0]; all[dyDate] = cur;
-        saveDiaryNow(); renderDiaryDay();
+    MOOD_QUADS.forEach(function (q) {
+      var box = el('div', 'dy-q q-' + q[0]), grid = el('div', 'dy-q-g');
+      box.setAttribute('role', 'group'); box.setAttribute('aria-label', q[1]);
+      box.appendChild(el('p', 'dy-q-l', q[1]));
+      q[2].forEach(function (m) {
+        var b = el('button', 'dy-mood'); b.type = 'button';
+        var em = el('span', 'dy-emoji', m[1]); em.setAttribute('aria-hidden', 'true');
+        b.appendChild(em); b.appendChild(el('span', 'dy-mood-l', m[2]));
+        b.setAttribute('aria-pressed', e && e.mood === m[0] ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          var all = diaryAll(), cur = all[dyDate] || { text: '', mood: '' };
+          cur.mood = cur.mood === m[0] ? '' : m[0]; all[dyDate] = cur;
+          saveDiaryNow(); renderDiaryDay();
+          var again = document.querySelector('#dy-moods [data-mood="' + m[0] + '"]'); if (again) again.focus({ preventScroll: true });
+        });
+        b.setAttribute('data-mood', m[0]);
+        grid.appendChild(b);
       });
-      moods.appendChild(b);
+      box.appendChild(grid); moods.appendChild(box);
     });
     $('dy-saved').textContent = e && e.at ? whenText(e.at) + ' 저장' : '';
     foodCount();
