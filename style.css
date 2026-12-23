@@ -726,6 +726,8 @@ body.unlocked .lock-ic { background: var(--brand); color: var(--on-brand); trans
 .pw.on { background: var(--tint); }
 .pw.saved, .w.saved { text-decoration: underline dotted var(--link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 #wc-save { margin-top: 12px; }
+#wc-save.is-saved { background: var(--soft); border-color: transparent; color: var(--ink); }
+.wc-hint { display: block; min-height: 18px; margin-top: 6px; font-size: 13px; color: var(--muted); text-align: center; word-break: keep-all; }
 .wlist .ww small { display: block; font-family: var(--font); font-weight: 400; font-size: 12px; color: var(--muted); }
 .wlist .wk small.wmeta { color: var(--faint); font-size: 12px; }
 

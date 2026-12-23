@@ -2010,11 +2010,24 @@
   function openCard(node, word, label, opts) {
     if (wordBtn) { wordBtn.classList.remove('on'); if (wordBtn.tagName === 'BUTTON') wordBtn.setAttribute('aria-expanded', 'false'); }
     wordBtn = node; node.classList.add('on'); if (node.tagName === 'BUTTON') node.setAttribute('aria-expanded', 'true');
-    wcCtx = { word: word, node: node, save: opts && opts.save };
+    var r = curReading();
+    wcCtx = { word: word, node: node, save: opts && opts.save, remove: opts && opts.remove, label: label,
+      savedLabel: opts && opts.savedLabel || '모르는 단어에 넣었어요', date: r && r.date };
     if (!opts || !opts.sentence) { $('wc-s').hidden = true; $('wc-s').textContent = ''; }
     var done = opts && opts.save ? !!opts.saved : savedWords().indexOf(word.toLowerCase()) !== -1;
-    var sv = $('wc-save'); sv.disabled = done; sv.textContent = done ? '복습에 넣었어요' : label;
+    wcSaveBtn(wcCtx, done);
     wordCard.classList.add('show');
+  }
+  /* 저장 단추는 누를 때마다 넣기 ↔ 빼기로 바뀌어요(실수로 넣은 단어를 바로 빼게).
+     빠르게 두 번 눌러 넣자마자 빠지지 않게, 바뀐 뒤 0.6초는 누름을 받지 않아요. */
+  function wcSaveBtn(ctx, saved) {
+    ctx.saved = !!saved; ctx.lock = Date.now() + 600;
+    if (wcCtx !== ctx) return;
+    var sv = $('wc-save'); sv.disabled = false;
+    sv.classList.toggle('is-saved', ctx.saved);
+    sv.setAttribute('aria-pressed', ctx.saved ? 'true' : 'false');
+    sv.textContent = ctx.saved ? '✓ ' + ctx.savedLabel + ' · 빼기' : ctx.label;
+    $('wc-hint').textContent = !ctx.saved ? '' : ctx.save ? '모르는 단어 화면에서 문장과 함께 다시 봐요' : '다음 글과 문제에 다시 나와요';
   }
   function showWord(btn, lemma, gloss) {
     var g = gloss[lemma] || {};
@@ -2022,7 +2035,7 @@
     $('wc-k').textContent = g.ko || '뜻이 아직 없어요'; $('wc-k').hidden = false;
     $('wc-p').textContent = g.parts || ''; $('wc-p').hidden = !g.parts;
     $('wc-n').textContent = g.note || ''; $('wc-n').hidden = !g.note;
-    openCard(btn, lemma, '아직 헷갈려요, 복습에 넣기');
+    openCard(btn, lemma, '아직 헷갈려요, 복습에 넣기', { savedLabel: '복습에 넣었어요' });
   }
   function showPlain(span) {
     var w = span.textContent.replace(/[’']s$/, '');
@@ -2031,21 +2044,33 @@
     openCard(span, w, '모르는 단어로 저장');
   }
   function saveUnknownWord() {
-    if (wcCtx && wcCtx.save) {
-      wcCtx.save();
-      $('wc-save').disabled = true; $('wc-save').textContent = '모르는 단어에 넣었어요';
-      toast('저장했어요. 모르는 단어에서 문장과 함께 다시 볼 수 있어요.');
-      return;
+    var ctx = wcCtx; if (!ctx || Date.now() < (ctx.lock || 0)) return;
+    if (ctx.saved) { unsaveWord(ctx); return; }
+    if (ctx.save) ctx.save();
+    else {
+      if (!ctx.date) return;
+      var m = marksFor(ctx.date, true), w = ctx.word, art = ctx.node.closest('article');
+      if (!m.unknown.some(function (u) { return String(u.word).toLowerCase() === w.toLowerCase(); })) {
+        m.unknown.push({ word: w, sentence: sentenceOf(ctx.node), articleId: art ? art.getAttribute('data-a') : '', at: new Date().toISOString() });
+        saveMark(ctx.date);
+      }
+      markSavedWords();
     }
-    var r = curReading(); if (!r || !wcCtx) return;
-    var m = marksFor(r.date, true), w = wcCtx.word, art = wcCtx.node.closest('article');
-    if (!m.unknown.some(function (u) { return String(u.word).toLowerCase() === w.toLowerCase(); })) {
-      m.unknown.push({ word: w, sentence: sentenceOf(wcCtx.node), articleId: art ? art.getAttribute('data-a') : '', at: new Date().toISOString() });
-      saveMark(r.date);
+    // 알림(토스트)은 띄우지 않아요: 화면 아래에 떠서 카드의 '빼기' 단추를 가리기 때문이에요. 단추 글자가 바뀌는 것으로 알려요.
+    wcSaveBtn(ctx, true);
+  }
+  function unsaveWord(ctx) {
+    if (ctx.remove) ctx.remove();
+    else if (ctx.date) {
+      var m = marksFor(ctx.date, false), k = ctx.word.toLowerCase();
+      if (m && Array.isArray(m.unknown)) {
+        var n = m.unknown.length;
+        m.unknown = m.unknown.filter(function (u) { return String(u.word || '').toLowerCase() !== k; });
+        if (m.unknown.length !== n) saveMark(ctx.date);
+      }
+      markSavedWords();
     }
-    $('wc-save').disabled = true; $('wc-save').textContent = '복습에 넣었어요';
-    markSavedWords();
-    toast('저장했어요. 다음 글과 문제에 다시 나와요.');
+    wcSaveBtn(ctx, false);
   }
   /* only 에 기본형을 주면 그 단어만 형광펜으로 칠하고, 나머지 표시 단어는 보통 글자로 둬요. */
   function richText(text, gloss, asButtons, only) {
@@ -2522,7 +2547,9 @@
     document.addEventListener('click', function (e) {
       if (!wordCard.classList.contains('show')) return;
       var t = e.target;
-      if (t && t.closest && t.closest('.word-card, .w, .pw, .toast')) return;
+      // 알림의 '되돌리기'처럼 누르자마자 다시 그려진 단추는 문서에서 떨어져 있어서, 바깥 누름으로 치지 않아요.
+      if (!t || !t.isConnected) return;
+      if (t.closest && t.closest('.word-card, .w, .pw, .toast')) return;
       hideWord();
     });
     var wcY = null, wcX = 0;
@@ -4230,6 +4257,16 @@
     var st = wStudy(); if (st[k] && st[k].hide) delete st[k].hide;
     saveMark(d);
   }
+  /* 단어 카드에서 바로 빼기: 그 단어가 들어간 날의 기록에서 모두 빼요. */
+  function unkRemove(w) {
+    var k = String(w).toLowerCase(), ms = store.marks || {};
+    Object.keys(ms).forEach(function (d) {
+      var m = ms[d]; if (!m || !Array.isArray(m.unknown)) return;
+      var n = m.unknown.length;
+      m.unknown = m.unknown.filter(function (u) { return String(u.word || '').toLowerCase() !== k; });
+      if (m.unknown.length !== n) saveMark(d);
+    });
+  }
   function bkShowWord(node, it) {
     var w = node.textContent.replace(/[’']s$/, ''), info = wordInfo(w, it), sent = bkSentence(node);
     $('wc-w').textContent = w;
@@ -4241,6 +4278,9 @@
     var label = it.label || bkKey(it);
     openCard(node, w, '모르는 단어로 저장', { sentence: true, saved: unkHas(w), save: function () {
       unkSave(w, sent, 'book:' + bkKey(it), label);
+      bkMarkSaved(node.closest('.bk-pass'));
+    }, remove: function () {
+      unkRemove(w);
       bkMarkSaved(node.closest('.bk-pass'));
     } });
   }
