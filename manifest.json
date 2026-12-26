@@ -1,6 +1,6 @@
 {
-  "name": "MY BASE",
-  "short_name": "MY BASE",
+  "name": "Pawddy",
+  "short_name": "Pawddy",
   "description": "내 자료와 하루 공부를 모아 두는 곳",
   "lang": "ko",
   "start_url": "./index.html",

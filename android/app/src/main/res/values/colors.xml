@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="ic_launcher_bg">#FBF5EE</color>   <!-- 앱 아이콘 바탕(포디 크림) -->
     <color name="w_bg">#FFFFFF</color>
     <color name="w_ink">#1B1F24</color>
     <color name="w_ink2">#4A5159</color>
