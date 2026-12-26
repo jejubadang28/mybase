@@ -29,7 +29,7 @@ import java.util.Locale;
  */
 final class Data {
     static final String PREFS = "mybase";
-    static final String BASE = "https://jejubadang28.github.io/mybase/";
+    static final String BASE = "https://jejubadang28.github.io/pawddy/";
     static final String SITE = BASE + "index.html";
     /** 저장 모양이 바뀌면 숫자를 올려요. 예전 모양의 읽기 자료는 지우고 다시 받아요. */
     static final int SHAPE = 3;

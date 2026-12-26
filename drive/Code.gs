@@ -29,7 +29,7 @@
 //   GitHub 의 NEIS_KEY 와 같은 값이에요. 코드에는 적지 마세요.
 const KEY = '';
 const CLIENT_ID = '';
-const REPO = 'jejubadang28/mybase';
+const REPO = 'jejubadang28/pawddy';
 const WORKFLOW = 'deploy.yml';
 const ROOT_NAME = 'MY BASE';
 const MAX_BYTES = 35 * 1024 * 1024;
@@ -330,7 +330,7 @@ function rebuild_() {
   const code = res.getResponseCode();
   if (code === 204 || code === 200) return 'started';
   if (code === 401) return 'GitHub 열쇠가 맞지 않거나 기한이 지났어요';
-  if (code === 403 || code === 404) return 'GitHub 열쇠에 mybase 저장소의 Actions 쓰기 권한이 없어요';
+  if (code === 403 || code === 404) return 'GitHub 열쇠에 pawddy 저장소의 Actions 쓰기 권한이 없어요';
   return 'GitHub 답 ' + code;
 }
 

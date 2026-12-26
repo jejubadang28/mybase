@@ -27,7 +27,7 @@ import java.net.URL;
 final class Updater {
     private Updater() {}
 
-    static final String VERSION_URL = "https://github.com/jejubadang28/mybase/releases/download/widget/version.json";
+    static final String VERSION_URL = "https://github.com/jejubadang28/pawddy/releases/download/widget/version.json";
     static final String ACTION_STATUS = "io.github.jejubadang28.mybasewidget.UPDATE_STATUS";
     static final String CHANNEL = "update";
     static final int NOTI_ID = 71;

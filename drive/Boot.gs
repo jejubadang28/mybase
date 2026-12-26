@@ -1,6 +1,6 @@
 // MY BASE 드라이브 코드 · 시작 파일 (저절로 새 코드로 바뀌는 판)
 //
-// 이 파일은 딱 한 번 붙여 넣어요. 실제 코드는 GitHub(jejubadang28/mybase 의 drive/Code.gs)에 있고,
+// 이 파일은 딱 한 번 붙여 넣어요. 실제 코드는 GitHub(jejubadang28/pawddy 의 drive/Code.gs, 예전 이름 mybase)에 있고,
 // 사이트를 올릴 때마다(GitHub Actions) 그 코드가 바뀌었으면 여기로 받아 와서 드라이브에 보관하고 그걸로 일해요.
 // 그래서 드라이브 코드가 바뀌어도 다시 붙여 넣거나 '새 버전으로 배포'를 하지 않아도 돼요.
 //
@@ -12,7 +12,7 @@
 
 const KEY = '';                       // 비워 두면 스크립트 속성 DRIVE_KEY 를 써요
 const BOOT_VERSION = 1;
-const BOOT_REPO = 'jejubadang28/mybase';
+const BOOT_REPO = 'jejubadang28/pawddy';
 const BOOT_PATH = 'drive/Code.gs';
 
 function bootKey_() {

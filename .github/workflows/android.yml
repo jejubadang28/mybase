@@ -1,5 +1,5 @@
 # MY BASE 위젯 앱(안드로이드)을 APK 로 만들어 "widget" 릴리스에 올려요.
-# 받는 주소: https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk
+# 받는 주소: https://github.com/jejubadang28/pawddy/releases/download/widget/mybase-widget.apk
 # 서명 열쇠는 처음 한 번 여기서 만들고, DRIVE_KEY 로 잠가 android/signing.enc 에 넣어 둬요(tools/school.enc 와 같은 방식).
 # 열쇠가 바뀌면 폰에서 업데이트가 안 되니 signing.enc 는 지우지 마세요.
 name: 위젯 앱 만들기
@@ -74,7 +74,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk mybase-widget.apk
           if ! gh release view widget >/dev/null 2>&1; then
             gh release create widget --title "MY BASE 위젯" --latest=false \
-              --notes "폰에서 mybase-widget.apk 를 받아 설치해요. 설치한 뒤 MY BASE 앱 → 나 → 위젯 연결을 눌러요."
+              --notes "폰에서 mybase-widget.apk 를 받아 설치해요. 설치한 뒤 Pawddy 앱 → 나 → 위젯 연결을 눌러요."
           fi
           gh release upload widget mybase-widget.apk --clobber
           # 위젯 앱이 스스로 업데이트할 때 보는 최신 버전 (APK 를 올린 다음에 올려요)

@@ -4810,7 +4810,7 @@
     var wl = document.getElementById('widget-link');
     if (!wl || !driveOn || !/Android/i.test(navigator.userAgent)) return;
     if (!AUTH && !OWNER) return;
-    var APK = 'https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk';
+    var APK = 'https://github.com/jejubadang28/pawddy/releases/download/widget/mybase-widget.apk';
     function openWidgetApp(q) {
       location.href = 'intent://setup?u=' + encodeURIComponent(DRIVE.url) + q +
         '#Intent;scheme=mybasewidget;package=io.github.jejubadang28.mybasewidget;S.browser_fallback_url=' + encodeURIComponent(APK) + ';end';
@@ -5092,6 +5092,12 @@
   /* ---------- 앱 설치용 파일 (manifest.json, sw.js) ---------- */
   if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) {
     try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+    /* 2026-12-26 주소가 /mybase/ 에서 /pawddy/ 로 바뀌었어요. 예전 주소에 남은 서비스 워커는 할 일이 없어서 지워요. */
+    try {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { if (/\/mybase\/$/.test(r.scope)) r.unregister(); });
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   /* ---------- 로그인 ---------- */

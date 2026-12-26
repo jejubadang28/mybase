@@ -1,6 +1,6 @@
 # MY BASE 사이트
 
-사이트 주소: https://jejubadang28.github.io/mybase/
+사이트 주소: https://jejubadang28.github.io/pawddy/
 
 내 자료와 하루 공부를 모아 두는 개인 사이트예요.
 GitHub Pages에 올리고, 사이트 전체를 비밀번호로 잠가요. 공개 자료실(share.html)만 로그인 없이 열려요.

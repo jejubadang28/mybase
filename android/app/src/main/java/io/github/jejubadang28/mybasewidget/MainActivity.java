@@ -30,7 +30,7 @@ import java.util.Locale;
 
 /** 위젯 앱 첫 화면: 연결 상태, 위젯 놓기, 새로 고치기. 사이트의 '위젯 연결' 버튼도 여기로 와요. */
 public class MainActivity extends Activity {
-    static final String APK = "https://github.com/jejubadang28/mybase/releases/download/widget/mybase-widget.apk";
+    static final String APK = "https://github.com/jejubadang28/pawddy/releases/download/widget/mybase-widget.apk";
     static final String EXTRA_UPDATE = "update";
     static final String EXTRA_TAB = "tab";
     private static final String[] TABS = {"내 위젯", "알람", "업데이트 내역"};

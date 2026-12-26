@@ -15,7 +15,7 @@
    "Google에서 확인하지 않은 앱" 화면이 나오면 **고급 → (안전하지 않음)으로 이동**을 눌러요. 내가 만든 코드라 괜찮아요.
 4. **배포 → 새 배포 → 유형: 웹 앱** 을 고르고, 실행 사용자는 **나**, 액세스 권한은 **모든 사용자**로 두고 배포해요.
 5. 나온 **웹 앱 URL**(…/exec 로 끝나요)을 복사해요.
-6. GitHub 의 mybase 저장소 **Settings → Secrets and variables → Actions** 에서 Repository secret 두 개를 만들어요.
+6. GitHub 의 pawddy 저장소(예전 이름 mybase) **Settings → Secrets and variables → Actions** 에서 Repository secret 두 개를 만들어요.
    - `DRIVE_URL`: 5번의 웹 앱 URL
    - `DRIVE_KEY`: 2번의 KEY 와 똑같은 값
 7. **Actions** 탭에서 마지막 실행을 열고 **Re-run all jobs** 를 눌러요. 1~2분 뒤 사이트에 반영돼요.
@@ -44,7 +44,7 @@
 GitHub 열쇠를 넣어 두면 드라이브 코드가 그때마다 '사이트 올리기'를 실행해서 2분쯤 뒤에 반영돼요.
 
 1. GitHub → 프로필 사진 → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
-   - Repository access: **Only select repositories → mybase**
+   - Repository access: **Only select repositories → pawddy**
    - Permissions → Repository permissions → **Actions: Read and write** (다른 권한은 주지 않아요)
    - 기한은 길게(예: 1년). 만든 열쇠는 한 번만 보이니 바로 복사해요.
 2. Apps Script → **프로젝트 설정(톱니) → 스크립트 속성 → 스크립트 속성 추가**: 이름 `GITHUB_TOKEN`, 값은 1번 열쇠.
